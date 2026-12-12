@@ -1,0 +1,1972 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#121212">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="./app-icon-192.png">
+  <link rel="apple-touch-icon" href="./app-icon-192.png">
+  <title>タスク管理</title>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Meiryo", sans-serif;
+      background: #121212;
+      margin: 0;
+      padding: 0;
+      color: #e8eaed;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+    /* 上部固定の3週間横スクロールカレンダー＆タブ */
+    .week-cal-wrapper {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: #121212;
+      padding: 12px 16px 8px 16px;
+      border-bottom: 1px solid #262626;
+    }
+    .week-cal-inner {
+      max-width: 640px;
+      margin: 0 auto;
+    }
+    .week-cal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #9aa0a6;
+      margin-bottom: 8px;
+      padding: 0 2px;
+      font-weight: bold;
+      gap: 6px;
+    }
+    .week-range-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .week-tag {
+      font-size: 10px;
+      padding: 2px 5px;
+      border-radius: 4px;
+      background: #252525;
+      color: #4fc3f7;
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+    .holiday-note {
+      color: #ff6b6b;
+      font-size: 11px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .skip-toggle-btn {
+      background: #1e293b;
+      border: 1px solid #38bdf8;
+      color: #38bdf8;
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-size: 10px;
+      font-weight: bold;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: all 0.15s;
+    }
+    .skip-toggle-btn.off {
+      background: #1e1e1e;
+      border-color: #3c4043;
+      color: #9aa0a6;
+    }
+    .icon-header-btn {
+      background: transparent;
+      border: 1px solid #333333;
+      color: #9aa0a6;
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 12px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .icon-header-btn:hover {
+      color: #4fc3f7;
+      border-color: #4fc3f7;
+    }
+    .icon-header-btn.spinning {
+      color: #4fc3f7;
+      opacity: 0.7;
+    }
+    /* カレンダー横スクロールコンテナ */
+    .week-scroll {
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .week-scroll::-webkit-scrollbar {
+      display: none;
+    }
+    .day-cell {
+      flex: 0 0 calc((100% - 30px) / 7);
+      min-width: calc((100% - 30px) / 7);
+      scroll-snap-align: start;
+      background: #1e1e1e;
+      border: 1px solid #2c2c2c;
+      border-radius: 9px;
+      padding: 6px 1px;
+      text-align: center;
+      cursor: pointer;
+      user-select: none;
+      transition: background-color 0.15s, border-color 0.15s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .day-cell:hover {
+      background: #282828;
+    }
+    .day-cell.today {
+      border-color: #4fc3f7;
+      background: rgba(79, 195, 247, 0.1);
+    }
+    .day-cell.week-start {
+      border-left: 2px solid #454545;
+    }
+    .day-dow {
+      font-size: 11px;
+      font-weight: bold;
+      color: #9aa0a6;
+      line-height: 1.2;
+    }
+    .day-num {
+      font-size: 15px;
+      font-weight: bold;
+      color: #f1f3f4;
+      margin-top: 2px;
+      line-height: 1.2;
+    }
+    .day-offset {
+      font-size: 10px;
+      color: #8ab4f8;
+      margin-top: 2px;
+      line-height: 1.1;
+      font-weight: bold;
+      letter-spacing: -0.3px;
+    }
+    .day-cell.today .day-offset {
+      color: #4fc3f7;
+    }
+    .day-cell.sat .day-dow,
+    .day-cell.sat .day-num {
+      color: #4fc3f7;
+    }
+    .day-cell.sun .day-dow,
+    .day-cell.sun .day-num,
+    .day-cell.holiday .day-dow,
+    .day-cell.holiday .day-num {
+      color: #ff6b6b;
+    }
+
+    /* 3タブ切り替えバー（未完了 / 完了済み / 削除済み） */
+    .tab-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 10px;
+      background: #181818;
+      padding: 4px;
+      border-radius: 9px;
+      border: 1px solid #282828;
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: #9aa0a6;
+      font-size: 12px;
+      font-weight: bold;
+      padding: 7px 4px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.15s, color 0.15s;
+      white-space: nowrap;
+    }
+    .tab-btn:hover {
+      color: #e8eaed;
+    }
+    .tab-btn.active {
+      background: #2a2a2a;
+      color: #4fc3f7;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+    }
+    .tab-btn.active[data-tab="completed"] {
+      color: #b0bec5;
+    }
+    .tab-btn.active[data-tab="deleted"] {
+      color: #ff8a80;
+    }
+
+    /* スワイプ（横スクロール）対応のタブペインコンテナ */
+    .tab-swipe-container {
+      display: flex;
+      width: 100%;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .tab-swipe-container::-webkit-scrollbar {
+      display: none;
+    }
+    .tab-pane {
+      flex: 0 0 100%;
+      width: 100%;
+      min-height: calc(100vh - 230px);
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+      padding: 6px 16px 140px 16px;
+    }
+    .pane-inner {
+      max-width: 640px;
+      margin: 0 auto;
+    }
+
+    /* 上部一括操作バナー（期限切れ一括移動 / ゴミ箱を空にする） */
+    .bulk-action-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 107, 107, 0.1);
+      border: 1px solid rgba(255, 107, 107, 0.35);
+      border-radius: 10px;
+      padding: 9px 12px;
+      margin: 10px 0 6px 0;
+      gap: 10px;
+    }
+    .bulk-action-text {
+      font-size: 12px;
+      font-weight: bold;
+      color: #ff8a80;
+    }
+    .bulk-action-btn {
+      background: #d32f2f;
+      color: #ffffff;
+      border: none;
+      border-radius: 7px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color 0.15s;
+    }
+    .bulk-action-btn:hover:not(:disabled) {
+      background: #e53935;
+    }
+    .bulk-action-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    /* 日付区切り線（平日：水色 / 土曜：濃い青 / 日曜・祝日・期限切れ：赤） */
+    .date-divider {
+      display: flex;
+      align-items: center;
+      margin: 18px 0 10px 0;
+      color: #4fc3f7;
+      font-size: 13px;
+      font-weight: bold;
+      letter-spacing: 0.5px;
+    }
+    .date-divider:first-child {
+      margin-top: 8px;
+    }
+    .date-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: #333333;
+      margin-left: 10px;
+    }
+    .date-divider.sat {
+      color: #1e88e5;
+    }
+    .date-divider.sat::after {
+      background: rgba(30, 136, 229, 0.35);
+    }
+    .date-divider.sun,
+    .date-divider.holiday,
+    .date-divider.overdue {
+      color: #ff6b6b;
+    }
+    .date-divider.sun::after,
+    .date-divider.holiday::after,
+    .date-divider.overdue::after {
+      background: rgba(255, 107, 107, 0.35);
+    }
+    .relative-days {
+      margin-left: 8px;
+      font-size: 12px;
+      opacity: 0.92;
+    }
+
+    .task-item {
+      display: flex;
+      align-items: center;
+      background: #1e1e1e;
+      border: 1px solid #2c2c2c;
+      padding: 12px 10px 12px 14px;
+      margin-bottom: 8px;
+      border-radius: 10px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+      transition: background-color 0.15s, opacity 0.2s;
+    }
+    .task-item.overdue {
+      border-left: 3px solid #ff6b6b;
+    }
+    .task-item:hover {
+      background: #262626;
+    }
+    .task-item input[type="checkbox"] {
+      width: 22px;
+      height: 22px;
+      margin-right: 12px;
+      flex-shrink: 0;
+      cursor: pointer;
+      accent-color: #4fc3f7;
+    }
+    .task-content {
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+      padding: 2px 0;
+    }
+    .task-title {
+      font-size: 16px;
+      line-height: 1.4;
+      word-break: break-all;
+      color: #f1f3f4;
+    }
+    .task-desc-preview {
+      font-size: 12px;
+      color: #9aa0a6;
+      margin-top: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .url-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .url-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      color: #4fc3f7;
+      background: rgba(79, 195, 247, 0.12);
+      border: 1px solid rgba(79, 195, 247, 0.3);
+      padding: 4px 10px;
+      border-radius: 6px;
+      text-decoration: none;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .url-badge:hover {
+      background: rgba(79, 195, 247, 0.22);
+    }
+    .task-meta {
+      font-size: 12px;
+      color: #9aa0a6;
+      font-weight: bold;
+      margin-left: 8px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .postpone-btn {
+      background: #282c34;
+      border: 1px solid #3c4043;
+      color: #8ab4f8;
+      font-size: 11px;
+      font-weight: bold;
+      padding: 5px 8px;
+      margin-left: 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color 0.15s, border-color 0.15s;
+    }
+    .postpone-btn:hover {
+      background: rgba(138, 180, 248, 0.16);
+      border-color: #8ab4f8;
+    }
+    .restore-btn {
+      background: rgba(79, 195, 247, 0.12);
+      border: 1px solid rgba(79, 195, 247, 0.4);
+      color: #4fc3f7;
+      font-size: 11px;
+      font-weight: bold;
+      padding: 5px 9px;
+      margin-left: 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color 0.15s;
+    }
+    .restore-btn:hover {
+      background: rgba(79, 195, 247, 0.24);
+    }
+    .delete-btn {
+      background: transparent;
+      border: none;
+      color: #757575;
+      padding: 6px 6px;
+      margin-left: 4px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: color 0.15s, background-color 0.15s;
+    }
+    .delete-btn:hover {
+      color: #ff6b6b;
+      background: rgba(255, 107, 107, 0.12);
+    }
+    .task-item.completed {
+      background: #171717;
+      border-color: #242424;
+      box-shadow: none;
+    }
+    .task-item.completed .task-title {
+      text-decoration: line-through;
+      color: #757575;
+    }
+    .task-item.completed .task-desc-preview,
+    .task-item.completed .task-meta {
+      color: #616161;
+    }
+    .task-item.completed input[type="checkbox"] {
+      accent-color: #616161;
+    }
+    .task-item.deleted {
+      background: #1a1515;
+      border-color: #2f2020;
+      box-shadow: none;
+    }
+    .task-item.deleted .task-title {
+      color: #b08585;
+    }
+    .tab-hint {
+      font-size: 11px;
+      color: #757575;
+      text-align: center;
+      margin: 8px 0 12px 0;
+    }
+    /* 下部固定の入力エリア＋入力時ポップアップミニカレンダー＋休日警告バー */
+    .input-bar-wrapper {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: #1e1e1e;
+      border-top: 1px solid #333333;
+      box-shadow: 0 -4px 14px rgba(0,0,0,0.55);
+      padding: 8px 16px 12px 16px;
+      padding-bottom: calc(12px + env(safe-area-inset-bottom));
+      z-index: 120;
+    }
+    /* 入力バー上のポップアップミニカレンダー */
+    .input-mini-cal {
+      max-width: 640px;
+      margin: 0 auto 8px auto;
+      display: none;
+      flex-direction: column;
+      background: #161616;
+      border: 1px solid #2f2f2f;
+      border-radius: 10px;
+      padding: 6px 8px 8px 8px;
+    }
+    .input-mini-cal.open {
+      display: flex;
+    }
+    .input-mini-cal-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+      padding: 0 2px;
+      font-size: 11px;
+      font-weight: bold;
+      color: #9aa0a6;
+      gap: 6px;
+    }
+    .input-mini-cal-left {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .input-mini-cal-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .mini-cal-close-btn {
+      background: transparent;
+      border: 1px solid #383838;
+      color: #9aa0a6;
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-size: 11px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .mini-cal-close-btn:hover {
+      color: #f1f3f4;
+      border-color: #666666;
+    }
+    .input-mini-cal .day-cell {
+      padding: 4px 1px;
+      border-radius: 7px;
+      background: #202020;
+    }
+    .input-mini-cal .day-dow {
+      font-size: 10px;
+    }
+    .input-mini-cal .day-num {
+      font-size: 13px;
+      margin-top: 1px;
+    }
+    .input-mini-cal .day-offset {
+      font-size: 9px;
+      margin-top: 1px;
+    }
+
+    .input-warning {
+      max-width: 640px;
+      margin: 0 auto 6px auto;
+      font-size: 12px;
+      font-weight: bold;
+      display: none;
+      align-items: center;
+      gap: 6px;
+    }
+    .input-warning.show {
+      display: flex;
+    }
+    .input-warning.warn-red {
+      color: #ff6b6b;
+    }
+    .input-warning.warn-blue {
+      color: #4fc3f7;
+    }
+    .input-warning.warn-green {
+      color: #81c784;
+    }
+    .input-bar {
+      max-width: 640px;
+      margin: 0 auto;
+      display: flex;
+      gap: 10px;
+    }
+    input[type="text"], input[type="url"], input[type="password"], input[type="date"], input[type="time"], textarea {
+      padding: 12px 14px;
+      font-size: 16px;
+      background: #2a2a2a;
+      color: #f1f3f4;
+      border: 1px solid #444444;
+      border-radius: 8px;
+      outline: none;
+      transition: border-color 0.15s;
+      font-family: inherit;
+    }
+    .input-bar input[type="text"] {
+      flex: 1;
+    }
+    input::placeholder, textarea::placeholder {
+      color: #888888;
+    }
+    input:focus, textarea:focus {
+      border-color: #4fc3f7;
+    }
+    .add-btn {
+      padding: 12px 20px;
+      font-size: 15px;
+      background: #0288d1;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      font-weight: bold;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background-color 0.15s;
+    }
+    .add-btn:hover:not(:disabled) {
+      background: #039be5;
+    }
+    .add-btn:disabled {
+      background: #424242;
+      color: #888888;
+      cursor: not-allowed;
+    }
+    .status-msg {
+      color: #9aa0a6;
+      text-align: center;
+      margin-top: 32px;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+    .setup-open-btn {
+      margin-top: 14px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: bold;
+      background: #0288d1;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    /* モーダルダイアログ共通 */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1000;
+    }
+    .modal-overlay.open {
+      display: flex;
+    }
+    .modal-box {
+      background: #1e1e1e;
+      border: 1px solid #383838;
+      border-radius: 14px;
+      width: 100%;
+      max-width: 440px;
+      padding: 20px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-title {
+      font-size: 17px;
+      font-weight: bold;
+      margin: 0 0 8px 0;
+      color: #f1f3f4;
+    }
+    .modal-subtitle {
+      font-size: 12px;
+      color: #9aa0a6;
+      margin: 0 0 16px 0;
+      line-height: 1.5;
+    }
+    .form-group {
+      margin-bottom: 14px;
+    }
+    .form-group label {
+      display: block;
+      font-size: 12px;
+      color: #9aa0a6;
+      margin-bottom: 6px;
+      font-weight: bold;
+    }
+    .form-group input, .form-group textarea {
+      width: 100%;
+    }
+    .form-group textarea {
+      resize: vertical;
+      min-height: 84px;
+      line-height: 1.4;
+    }
+    .date-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .date-row input {
+      flex: 1;
+    }
+    .quick-shift-btn {
+      padding: 12px 10px;
+      font-size: 12px;
+      font-weight: bold;
+      background: #2c2c2c;
+      color: #8ab4f8;
+      border: 1px solid #444444;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .quick-shift-btn:hover {
+      background: #383838;
+    }
+    .modal-date-note {
+      font-size: 12px;
+      font-weight: bold;
+      margin-top: 5px;
+    }
+    .modal-date-note.warn-red { color: #ff6b6b; }
+    .modal-date-note.warn-blue { color: #4fc3f7; }
+    .modal-url-list {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .time-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .time-row input {
+      flex: 1;
+    }
+    .clear-time-btn {
+      padding: 12px 12px;
+      font-size: 13px;
+      background: #2c2c2c;
+      color: #cccccc;
+      border: 1px solid #444444;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .clear-time-btn:hover {
+      background: #383838;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 20px;
+    }
+    .modal-actions-between {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-top: 20px;
+    }
+    .btn-cancel {
+      padding: 10px 16px;
+      font-size: 14px;
+      background: #2c2c2c;
+      color: #e8eaed;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .btn-cancel:hover {
+      background: #383838;
+    }
+    .btn-danger-outline {
+      padding: 10px 12px;
+      font-size: 12px;
+      background: transparent;
+      color: #ff8a80;
+      border: 1px solid rgba(255, 107, 107, 0.4);
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .btn-danger-outline:hover {
+      background: rgba(255, 107, 107, 0.12);
+    }
+    .btn-save {
+      padding: 10px 20px;
+      font-size: 14px;
+      background: #0288d1;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .btn-save:hover:not(:disabled) {
+      background: #039be5;
+    }
+    .btn-save:disabled {
+      background: #424242;
+      color: #888888;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+  <!-- 上部固定：今日から3週間（21日間）の横スクロールカレンダー＆3タブ -->
+  <div class="week-cal-wrapper">
+    <div class="week-cal-inner">
+      <div class="week-cal-header">
+        <div class="week-range-group">
+          <span id="weekRangeLabel"></span>
+          <span id="weekTag" class="week-tag">今週</span>
+        </div>
+        <div class="header-right">
+          <span id="holidayNote" class="holiday-note"></span>
+          <button type="button" id="skipToggleBtn" class="skip-toggle-btn" title="「翌」ボタンで土日祝・休日をスキップして翌営業日へ送る設定" onclick="toggleSkipHolidays()">翌:営業日</button>
+          <button type="button" id="syncBtn" class="icon-header-btn" title="今すぐ同期" onclick="reloadTasks(true)">↻</button>
+          <button type="button" id="settingsBtn" class="icon-header-btn" title="API接続設定" onclick="openSettingsModal()">⚙</button>
+        </div>
+      </div>
+      <div id="weekScroll" class="week-scroll" onscroll="handleWeekScroll('top')"></div>
+
+      <!-- 3タブ切り替えバー（タップでもスワイプでも切り替え可能） -->
+      <div class="tab-bar">
+        <button type="button" class="tab-btn active" data-tab="active" onclick="switchTab('active')">未完了 (<span id="countActive">0</span>)</button>
+        <button type="button" class="tab-btn" data-tab="completed" onclick="switchTab('completed')">完了済み (<span id="countCompleted">0</span>)</button>
+        <button type="button" class="tab-btn" data-tab="deleted" onclick="switchTab('deleted')">削除済み (<span id="countDeleted">0</span>)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 横スワイプでタブ行き来できる3ペインエリア -->
+  <div id="tabSwipeContainer" class="tab-swipe-container" onscroll="handleTabSwipeScroll()">
+    <div class="tab-pane" data-tab="active">
+      <div id="paneActive" class="pane-inner"><p class="status-msg">読み込み中...</p></div>
+    </div>
+    <div class="tab-pane" data-tab="completed">
+      <div id="paneCompleted" class="pane-inner"></div>
+    </div>
+    <div class="tab-pane" data-tab="deleted">
+      <div id="paneDeleted" class="pane-inner"></div>
+    </div>
+  </div>
+
+  <!-- 下部固定：入力時ミニカレンダー＋休日警告＋入力バー -->
+  <div id="inputBarWrapper" class="input-bar-wrapper">
+    <!-- 入力フォーカス時に表示されるミニカレンダー -->
+    <div id="inputMiniCal" class="input-mini-cal" onmousedown="preventInputBlur(event)" ontouchstart="preventInputBlur(event)">
+      <div class="input-mini-cal-top">
+        <div class="input-mini-cal-left">
+          <span id="inputCalRangeLabel"></span>
+          <span id="inputCalWeekTag" class="week-tag">今週</span>
+        </div>
+        <div class="input-mini-cal-right">
+          <span id="inputCalHolidayNote" class="holiday-note"></span>
+          <button type="button" class="mini-cal-close-btn" title="カレンダーを閉じる" onclick="closeInputMiniCal()">✕</button>
+        </div>
+      </div>
+      <div id="inputWeekScroll" class="week-scroll" onscroll="handleWeekScroll('input')"></div>
+    </div>
+
+    <div id="inputWarning" class="input-warning"></div>
+    <div class="input-bar">
+      <input type="text" id="taskInput" onfocus="openInputMiniCal()" oninput="checkInputHolidayWarning()" placeholder="例: 会議 4 9時半 / 提出 7!（!で休日回避）">
+      <button id="addBtn" class="add-btn" onclick="submitTask()">追加</button>
+    </div>
+  </div>
+
+  <!-- 初回・変更用 API接続設定モーダル -->
+  <div id="settingsModal" class="modal-overlay" onclick="closeSettingsOnBg(event)">
+    <div class="modal-box">
+      <h3 class="modal-title">API接続設定</h3>
+      <p class="modal-subtitle">ご自身のGoogle Apps Script（GAS）のウェブアプリURLと合言葉を入力してください。入力した値はこの端末のブラウザ内にのみ保存されます。</p>
+      <div class="form-group">
+        <label for="settingGasUrl">GAS ウェブアプリ URL</label>
+        <input type="url" id="settingGasUrl" placeholder="https://script.google.com/macros/s/...../exec" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label for="settingSecretToken">合言葉（SECRET_TOKEN）</label>
+        <input type="text" id="settingSecretToken" placeholder="Code.gs に設定した合言葉を入力" autocomplete="off">
+      </div>
+      <div class="modal-actions-between">
+        <button type="button" class="btn-danger-outline" onclick="clearApiSettings()">設定を消去</button>
+        <div style="display: flex; gap: 8px;">
+          <button type="button" id="cancelSettingsBtn" class="btn-cancel" onclick="closeSettingsModal()">閉じる</button>
+          <button type="button" class="btn-save" onclick="saveApiSettings()">保存して接続</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- タスク編集用モーダルダイアログ -->
+  <div id="editModal" class="modal-overlay" onclick="closeModalOnBg(event)">
+    <div class="modal-box">
+      <h3 class="modal-title" style="margin-bottom: 16px;">タスクの編集</h3>
+      <input type="hidden" id="editTaskId">
+      <div class="form-group">
+        <label for="editTitle">タスク名</label>
+        <input type="text" id="editTitle" placeholder="タスク名を入力">
+      </div>
+      <div class="form-group">
+        <label for="editDate">日付</label>
+        <div class="date-row">
+          <input type="date" id="editDate" onchange="updateModalDateNote()">
+          <button type="button" class="quick-shift-btn" onclick="shiftModalDate(1)">+1日</button>
+          <button type="button" class="quick-shift-btn" onclick="shiftModalDate(7)">+7日</button>
+        </div>
+        <div id="modalDateNote" class="modal-date-note"></div>
+      </div>
+      <div class="form-group">
+        <label for="editTime">時間（空欄で終日予定）</label>
+        <div class="time-row">
+          <input type="time" id="editTime">
+          <button type="button" class="clear-time-btn" onclick="clearEditTime()">終日にする</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="editDescription">詳細・メモ（Googleカレンダーの説明欄）</label>
+        <textarea id="editDescription" oninput="updateModalUrls()" placeholder="メモやURL、場所などを入力"></textarea>
+        <div id="modalUrlList" class="modal-url-list"></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-cancel" onclick="closeEditModal()">キャンセル</button>
+        <button type="button" id="saveEditBtn" class="btn-save" onclick="saveTaskEdit()">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // localStorage 保存キー
+    const STORAGE_KEY_URL   = 'task_pwa_gas_api_url';
+    const STORAGE_KEY_TOKEN = 'task_pwa_secret_token';
+
+    const TAB_ORDER = ['active', 'completed', 'deleted'];
+    let currentTab = 'active';
+    let latestTasksList = [];
+    let currentTasksMap = {};
+    let currentHolidaysMap = {};
+    let weekDatesList = [];
+    let lastSyncTime = 0;
+
+    let skipHolidaysOnPostpone = localStorage.getItem('skipHolidaysOnPostpone') !== 'false';
+
+    const TRASH_ICON_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`;
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(err => console.error('SW登録失敗:', err));
+      });
+    }
+
+    function getApiConfig() {
+      return {
+        url: (localStorage.getItem(STORAGE_KEY_URL) || '').trim(),
+        token: (localStorage.getItem(STORAGE_KEY_TOKEN) || '').trim()
+      };
+    }
+
+    function hasApiConfig() {
+      const cfg = getApiConfig();
+      return Boolean(cfg.url && cfg.token);
+    }
+
+    window.onload = () => {
+      updateSkipToggleUI();
+      renderWeekCalendar({});
+
+      if (!hasApiConfig()) {
+        showUnconfiguredMessage();
+        openSettingsModal();
+      } else {
+        reloadTasks(false);
+      }
+    };
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && hasApiConfig()) {
+        const now = Date.now();
+        if (now - lastSyncTime > 3000) {
+          reloadTasks(true);
+        }
+      }
+    });
+
+    document.getElementById('taskInput').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' && !e.isComposing) {
+        submitTask();
+      }
+    });
+
+    // 入力バー領域外（リスト領域など）をタップしたら入力ミニカレンダーを閉じる
+    document.addEventListener('pointerdown', (e) => {
+      const wrapper = document.getElementById('inputBarWrapper');
+      const miniCal = document.getElementById('inputMiniCal');
+      if (wrapper && miniCal && miniCal.classList.contains('open')) {
+        if (!wrapper.contains(e.target)) {
+          closeInputMiniCal();
+        }
+      }
+    });
+
+    function openInputMiniCal() {
+      const miniCal = document.getElementById('inputMiniCal');
+      if (miniCal && !miniCal.classList.contains('open')) {
+        miniCal.classList.add('open');
+        updateWeekHeaderByScroll('input');
+      }
+    }
+
+    function closeInputMiniCal() {
+      const miniCal = document.getElementById('inputMiniCal');
+      if (miniCal) {
+        miniCal.classList.remove('open');
+      }
+    }
+
+    // ミニカレンダー内のボタン・セル操作で入力フォーカスやスクロールを妨げない制御
+    function preventInputBlur(e) {
+      if (e.target.closest('.mini-cal-close-btn')) {
+        return;
+      }
+      // スクロール自体は許可しつつ、フォーカス喪失を防ぐ
+    }
+
+    function showUnconfiguredMessage() {
+      const paneActive = document.getElementById('paneActive');
+      if (paneActive) {
+        paneActive.innerHTML = `
+          <div class="status-msg">
+            API接続設定が未完了です。<br>
+            右上の「⚙」または下のボタンからGASのURLと合言葉を設定してください。<br>
+            <button type="button" class="setup-open-btn" onclick="openSettingsModal()">接続設定を開く</button>
+          </div>
+        `;
+      }
+    }
+
+    function openSettingsModal() {
+      closeInputMiniCal();
+      const cfg = getApiConfig();
+      document.getElementById('settingGasUrl').value = cfg.url;
+      document.getElementById('settingSecretToken').value = cfg.token;
+      document.getElementById('settingsModal').classList.add('open');
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settingsModal').classList.remove('open');
+    }
+
+    function closeSettingsOnBg(e) {
+      if (e.target.id === 'settingsModal') {
+        closeSettingsModal();
+      }
+    }
+
+    function saveApiSettings() {
+      const url = document.getElementById('settingGasUrl').value.trim();
+      const token = document.getElementById('settingSecretToken').value.trim();
+
+      if (!url || !url.startsWith('https://script.google.com/')) {
+        alert('正しいGASのウェブアプリURL（https://script.google.com/...）を入力してください');
+        return;
+      }
+      if (!token) {
+        alert('合言葉（SECRET_TOKEN）を入力してください');
+        return;
+      }
+
+      localStorage.setItem(STORAGE_KEY_URL, url);
+      localStorage.setItem(STORAGE_KEY_TOKEN, token);
+      closeSettingsModal();
+
+      const paneActive = document.getElementById('paneActive');
+      if (paneActive) {
+        paneActive.innerHTML = '<p class="status-msg">読み込み中...</p>';
+      }
+      reloadTasks(false);
+    }
+
+    function clearApiSettings() {
+      if (!confirm('この端末に保存されているGASのURLと合言葉を消去しますか？')) {
+        return;
+      }
+      localStorage.removeItem(STORAGE_KEY_URL);
+      localStorage.removeItem(STORAGE_KEY_TOKEN);
+      document.getElementById('settingGasUrl').value = '';
+      document.getElementById('settingSecretToken').value = '';
+      latestTasksList = [];
+      currentTasksMap = {};
+      renderTasks([]);
+      showUnconfiguredMessage();
+    }
+
+    function switchTab(tabName) {
+      const idx = TAB_ORDER.indexOf(tabName);
+      if (idx === -1) return;
+      currentTab = tabName;
+      updateTabButtonActive(tabName);
+
+      const container = document.getElementById('tabSwipeContainer');
+      if (container) {
+        container.scrollTo({
+          left: idx * container.clientWidth,
+          behavior: 'smooth'
+        });
+      }
+    }
+
+    function updateTabButtonActive(tabName) {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabName);
+      });
+    }
+
+    let tabScrollTicking = false;
+    function handleTabSwipeScroll() {
+      if (!tabScrollTicking) {
+        window.requestAnimationFrame(() => {
+          const container = document.getElementById('tabSwipeContainer');
+          if (container && container.clientWidth > 0) {
+            const idx = Math.min(2, Math.max(0, Math.round(container.scrollLeft / container.clientWidth)));
+            const detectedTab = TAB_ORDER[idx];
+            if (detectedTab && detectedTab !== currentTab) {
+              currentTab = detectedTab;
+              updateTabButtonActive(detectedTab);
+            }
+          }
+          tabScrollTicking = false;
+        });
+        tabScrollTicking = true;
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      const container = document.getElementById('tabSwipeContainer');
+      const idx = TAB_ORDER.indexOf(currentTab);
+      if (container && idx >= 0) {
+        container.scrollLeft = idx * container.clientWidth;
+      }
+    });
+
+    function toggleSkipHolidays() {
+      skipHolidaysOnPostpone = !skipHolidaysOnPostpone;
+      localStorage.setItem('skipHolidaysOnPostpone', String(skipHolidaysOnPostpone));
+      updateSkipToggleUI();
+    }
+
+    function updateSkipToggleUI() {
+      const btn = document.getElementById('skipToggleBtn');
+      if (!btn) return;
+      if (skipHolidaysOnPostpone) {
+        btn.className = 'skip-toggle-btn';
+        btn.textContent = '翌:営業日';
+      } else {
+        btn.className = 'skip-toggle-btn off';
+        btn.textContent = '翌:単純+1日';
+      }
+    }
+
+    async function callGasApi(payload) {
+      const cfg = getApiConfig();
+      if (!cfg.url || !cfg.token) {
+        openSettingsModal();
+        throw new Error('API接続設定が未入力です');
+      }
+
+      const response = await fetch(cfg.url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/plain;charset=utf-8'
+        },
+        body: JSON.stringify({ ...payload, token: cfg.token })
+      });
+      const json = await response.json();
+      if (json.status !== 'ok') {
+        throw new Error(json.message || 'サーバーエラー');
+      }
+      lastSyncTime = Date.now();
+      return {
+        tasks: json.tasks || [],
+        holidays: json.holidays || {}
+      };
+    }
+
+    async function reloadTasks(isSilent) {
+      if (!hasApiConfig()) {
+        if (!isSilent) openSettingsModal();
+        return;
+      }
+      const syncBtn = document.getElementById('syncBtn');
+      if (syncBtn) syncBtn.classList.add('spinning');
+      try {
+        const data = await callGasApi({ action: 'get' });
+        currentHolidaysMap = data.holidays;
+        renderWeekCalendar(data.holidays);
+        renderTasks(data.tasks);
+        checkInputHolidayWarning();
+      } catch (err) {
+        if (!isSilent) {
+          handleError(err);
+        }
+      } finally {
+        if (syncBtn) syncBtn.classList.remove('spinning');
+      }
+    }
+
+    async function submitTask() {
+      if (!hasApiConfig()) {
+        openSettingsModal();
+        return;
+      }
+      const input = document.getElementById('taskInput');
+      const btn = document.getElementById('addBtn');
+      const val = input.value.trim();
+      if (!val) return;
+
+      input.value = '';
+      checkInputHolidayWarning();
+      closeInputMiniCal();
+      input.disabled = true;
+      btn.disabled = true;
+      btn.textContent = '送信中...';
+
+      try {
+        const data = await callGasApi({ action: 'add', text: val });
+        currentHolidaysMap = data.holidays;
+        renderWeekCalendar(data.holidays);
+        renderTasks(data.tasks);
+        if (currentTab !== 'active') {
+          switchTab('active');
+        }
+      } catch (err) {
+        handleError(err);
+      } finally {
+        input.disabled = false;
+        btn.disabled = false;
+        btn.textContent = '追加';
+      }
+    }
+
+    async function toggleTask(id, el) {
+      el.closest('.task-item').style.opacity = '0.35';
+      const action = el.checked ? 'complete' : 'uncomplete';
+      try {
+        const data = await callGasApi({ action: action, id: id });
+        currentHolidaysMap = data.holidays;
+        renderWeekCalendar(data.holidays);
+        renderTasks(data.tasks);
+      } catch (err) {
+        handleError(err);
+      }
+    }
+
+    async function postponeTask(id, el) {
+      el.closest('.task-item').style.opacity = '0.35';
+      try {
+        const data = await callGasApi({
+          action: 'postpone',
+          id: id,
+          days: 1,
+          skipHolidays: skipHolidaysOnPostpone
+        });
+        currentHolidaysMap = data.holidays;
+        renderWeekCalendar(data.holidays);
+        renderTasks(data.tasks);
+      } catch (err) {
+        handleError(err);
+      }
+    }
+
+    async function moveAllOverdueToToday(count, btnEl) {
+      if (!confirm(`期限切れのタスク（${count}件）をすべて「今日」へ移動しますか？`)) {
+        return;
+      }
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = '移動中...';
+      }
+      try {
+        const data = await callGasApi({ action: 'moveOverdueToday' });
+        currentHolidaysMap = data.holidays;
+        renderWeekCalendar(data.holidays);
+        renderTasks(data.tasks);
+      } catch (err) {
+        handleError(err);
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = 'すべて今日へ移動';
+        }
+      }
+    }
+
+    async function deleteTask(id, el) {
+      el.closest('.task-item').style.opacity = '0.35';
+      try {
+        const data = await callGasApi({ action: 'delete', id: id });
+        currentHolidaysMap = data.holidays;
+        renderWeekCalendar(data.holidays);
+        renderTasks(data.tasks);
+      } catch (err) {
+        handleError(err);
+      }
+    }
+
+    async function restoreTask(id, el) {
+      el.closest('.task-item').style.opacity = '0.35';
+      try {
+        const data = await callGasApi({ action: 'restore', id: id });
+        currentHolidaysMap = data.holidays;
+        renderWeekCalendar(data.holidays);
+        renderTasks(data.tasks);
+      } catch (err) {
+        handleError(err);
+      }
+    }
+
+    async function permanentDeleteTask(id, title, el) {
+      if (!confirm(`「${title}」をGoogleカレンダーから完全に削除しますか？（元に戻せません）`)) {
+        return;
+      }
+      el.closest('.task-item').style.opacity = '0.35';
+      try {
+        const data = await callGasApi({ action: 'permanentDelete', id: id });
+        currentHolidaysMap = data.holidays;
+        renderWeekCalendar(data.holidays);
+        renderTasks(data.tasks);
+      } catch (err) {
+        handleError(err);
+      }
+    }
+
+    async function emptyTrashTasks(count, btnEl) {
+      if (!confirm(`削除済みのタスク（${count}件）をすべてGoogleカレンダーから完全に削除しますか？（元に戻せません）`)) {
+        return;
+      }
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = '削除中...';
+      }
+      try {
+        const data = await callGasApi({ action: 'emptyTrash' });
+        currentHolidaysMap = data.holidays;
+        renderWeekCalendar(data.holidays);
+        renderTasks(data.tasks);
+      } catch (err) {
+        handleError(err);
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = 'ゴミ箱を空にする';
+        }
+      }
+    }
+
+    function checkInputHolidayWarning() {
+      const input = document.getElementById('taskInput');
+      const warnEl = document.getElementById('inputWarning');
+      if (!input || !warnEl) return;
+
+      const text = input.value.trim();
+      if (!text) {
+        warnEl.className = 'input-warning';
+        warnEl.textContent = '';
+        return;
+      }
+
+      const entries = text.split(/[、,]/);
+      const lastEntry = entries[entries.length - 1].trim().replace(/^[＠@][\s ]*/, '');
+      const normalized = lastEntry
+        .replace(/[！-～]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+        .replace(/ /g, ' ')
+        .replace(/ー|―|‐/g, '-');
+
+      const parts = normalized.split(/\s+/);
+      if (parts.length < 2) {
+        warnEl.className = 'input-warning';
+        warnEl.textContent = '';
+        return;
+      }
+
+      let avoidHoliday = false;
+      const lastToken = parts[parts.length - 1];
+      if (/^(\d{1,2}:\d{2}|\d{1,2}時(?:半|\d{1,2}分?)?)!?$/.test(lastToken)) {
+        if (lastToken.endsWith('!')) avoidHoliday = true;
+        parts.pop();
+      }
+
+      if (parts.length < 2) {
+        warnEl.className = 'input-warning';
+        warnEl.textContent = '';
+        return;
+      }
+
+      const condRaw = parts[parts.length - 1];
+      if (condRaw.endsWith('!')) avoidHoliday = true;
+      const cond = condRaw.replace(/!$/, '');
+
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      let targetDate = null;
+
+      if (/^\d+$/.test(cond)) {
+        targetDate = new Date(today);
+        targetDate.setDate(today.getDate() + parseInt(cond, 10));
+      } else {
+        const dm = cond.match(/^(?:(\d{4})[\/\-])?(\d{1,2})[\/\-](\d{1,2})$/);
+        if (dm) {
+          const y = dm[1] ? parseInt(dm[1], 10) : today.getFullYear();
+          const m = parseInt(dm[2], 10) - 1;
+          const d = parseInt(dm[3], 10);
+          targetDate = new Date(y, m, d);
+          if (!dm[1] && targetDate < today) {
+            targetDate.setFullYear(y + 1);
+          }
+        }
+      }
+
+      if (!targetDate || isNaN(targetDate.getTime())) {
+        warnEl.className = 'input-warning';
+        warnEl.textContent = '';
+        return;
+      }
+
+      const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+      const yyyy = targetDate.getFullYear();
+      const mm = String(targetDate.getMonth() + 1).padStart(2, '0');
+      const dd = String(targetDate.getDate()).padStart(2, '0');
+      const key = `${yyyy}-${mm}-${dd}`;
+      const dow = targetDate.getDay();
+      const holidayName = currentHolidaysMap[key] || '';
+      const shortLabel = `${targetDate.getMonth() + 1}/${targetDate.getDate()} (${weekdays[dow]})`;
+
+      if (holidayName || dow === 0 || dow === 6) {
+        const reason = holidayName ? holidayName : (dow === 0 ? '日曜日' : '土曜日');
+        if (avoidHoliday) {
+          const shifted = new Date(targetDate);
+          for (let g = 0; g < 14; g++) {
+            const sKey = `${shifted.getFullYear()}-${String(shifted.getMonth() + 1).padStart(2, '0')}-${String(shifted.getDate()).padStart(2, '0')}`;
+            if (shifted.getDay() === 0 || shifted.getDay() === 6 || currentHolidaysMap[sKey]) {
+              shifted.setDate(shifted.getDate() - 1);
+            } else {
+              break;
+            }
+          }
+          const shiftedLabel = `${shifted.getMonth() + 1}/${shifted.getDate()} (${weekdays[shifted.getDay()]})`;
+          warnEl.className = 'input-warning show warn-green';
+          warnEl.textContent = `✓ ${shortLabel}［${reason}］を回避 → ${shiftedLabel} に前倒し登録します`;
+        } else {
+          warnEl.className = `input-warning show ${holidayName || dow === 0 ? 'warn-red' : 'warn-blue'}`;
+          warnEl.textContent = `⚠ ${shortLabel} は${reason}です（末尾に ! を付けると平日へ前倒し）`;
+        }
+      } else {
+        warnEl.className = 'input-warning';
+        warnEl.textContent = '';
+      }
+    }
+
+    // 上部ミニカレンダーと入力バー上のミニカレンダーの両方を描画
+    function renderWeekCalendar(holidays) {
+      const topScroll = document.getElementById('weekScroll');
+      const inputScroll = document.getElementById('inputWeekScroll');
+      if (!topScroll && !inputScroll) return;
+
+      const prevTopLeft = topScroll ? topScroll.scrollLeft : 0;
+      const prevInputLeft = inputScroll ? inputScroll.scrollLeft : 0;
+
+      const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+      const now = new Date();
+      const baseDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+      let html = '';
+      weekDatesList = [];
+
+      for (let i = 0; i < 21; i++) {
+        const d = new Date(baseDate);
+        d.setDate(baseDate.getDate() + i);
+
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        const dateKey = `${yyyy}-${mm}-${dd}`;
+        const shortDate = `${d.getMonth() + 1}/${d.getDate()}`;
+
+        const dow = d.getDay();
+        const holidayName = holidays ? holidays[dateKey] : '';
+        const offsetText = `+${i}日`;
+
+        weekDatesList.push({
+          index: i,
+          yyyy: yyyy,
+          shortDate: shortDate,
+          holidayName: holidayName || ''
+        });
+
+        const classes = ['day-cell'];
+        if (i === 0) classes.push('today');
+        if (i === 7 || i === 14) classes.push('week-start');
+        if (dow === 6) classes.push('sat');
+        if (dow === 0) classes.push('sun');
+        if (holidayName) classes.push('holiday');
+
+        const titleAttr = holidayName
+          ? `${shortDate} (${weekdays[dow]}) [${offsetText}] ${holidayName}`
+          : `${shortDate} (${weekdays[dow]}) [${offsetText}]`;
+
+        html += `
+          <div class="${classes.join(' ')}" title="${escapeHtml(titleAttr)}" onclick="selectCalendarDate('${shortDate}', '${escapeJsString(holidayName || '')}')">
+            <span class="day-dow">${weekdays[dow]}</span>
+            <span class="day-num">${d.getDate()}</span>
+            <span class="day-offset">${offsetText}</span>
+          </div>
+        `;
+      }
+
+      if (topScroll) {
+        topScroll.innerHTML = html;
+        topScroll.scrollLeft = prevTopLeft;
+        updateWeekHeaderByScroll('top');
+      }
+      if (inputScroll) {
+        inputScroll.innerHTML = html;
+        inputScroll.scrollLeft = prevInputLeft;
+        updateWeekHeaderByScroll('input');
+      }
+    }
+
+    let scrollTickingTop = false;
+    let scrollTickingInput = false;
+    function handleWeekScroll(target) {
+      if (target === 'input') {
+        if (!scrollTickingInput) {
+          window.requestAnimationFrame(() => {
+            updateWeekHeaderByScroll('input');
+            scrollTickingInput = false;
+          });
+          scrollTickingInput = true;
+        }
+      } else {
+        if (!scrollTickingTop) {
+          window.requestAnimationFrame(() => {
+            updateWeekHeaderByScroll('top');
+            scrollTickingTop = false;
+          });
+          scrollTickingTop = true;
+        }
+      }
+    }
+
+    function updateWeekHeaderByScroll(target) {
+      const isInput = (target === 'input');
+      const scrollContainer = document.getElementById(isInput ? 'inputWeekScroll' : 'weekScroll');
+      const rangeLabel = document.getElementById(isInput ? 'inputCalRangeLabel' : 'weekRangeLabel');
+      const weekTag = document.getElementById(isInput ? 'inputCalWeekTag' : 'weekTag');
+      const holidayNote = document.getElementById(isInput ? 'inputCalHolidayNote' : 'holidayNote');
+
+      if (!scrollContainer || weekDatesList.length === 0) return;
+
+      const totalWidth = scrollContainer.scrollWidth;
+      if (totalWidth <= 0) return;
+      const cellStep = totalWidth / 21;
+      const startIndex = Math.min(14, Math.max(0, Math.round(scrollContainer.scrollLeft / cellStep)));
+      const endIndex = Math.min(20, startIndex + 6);
+
+      const firstItem = weekDatesList[startIndex];
+      const lastItem = weekDatesList[endIndex];
+
+      if (rangeLabel && firstItem && lastItem) {
+        rangeLabel.textContent = `${firstItem.yyyy}年 ${firstItem.shortDate} 〜 ${lastItem.shortDate}`;
+      }
+      if (weekTag) {
+        if (startIndex < 4) weekTag.textContent = '今週';
+        else if (startIndex < 11) weekTag.textContent = '翌週';
+        else weekTag.textContent = '翌々週';
+      }
+      if (holidayNote) {
+        const visibleHolidays = [];
+        for (let k = startIndex; k <= endIndex; k++) {
+          if (weekDatesList[k] && weekDatesList[k].holidayName) {
+            visibleHolidays.push(`${weekDatesList[k].shortDate} ${weekDatesList[k].holidayName}`);
+          }
+        }
+        holidayNote.textContent = visibleHolidays.join(' / ');
+      }
+    }
+
+    function selectCalendarDate(shortDate, holidayName) {
+      const holidayNote = document.getElementById('holidayNote');
+      const inputHolidayNote = document.getElementById('inputCalHolidayNote');
+      if (holidayName) {
+        if (holidayNote) holidayNote.textContent = `${shortDate}：${holidayName}`;
+        if (inputHolidayNote) inputHolidayNote.textContent = `${shortDate}：${holidayName}`;
+      }
+      const input = document.getElementById('taskInput');
+      if (input) {
+        const current = input.value.trim();
+        const replaced = current.replace(/[\s ]+\d{1,2}\/\d{1,2}!?$/, '');
+        input.value = replaced ? `${replaced} ${shortDate} ` : ` ${shortDate}`;
+        checkInputHolidayWarning();
+        input.focus();
+        if (!replaced) {
+          input.setSelectionRange(0, 0);
+        }
+      }
+    }
+
+    function extractUrls(text) {
+      if (!text) return [];
+      const matches = text.match(/https?:\/\/[^\s <>"']+/g);
+      return matches ? [...new Set(matches)] : [];
+    }
+
+    function buildUrlBadgesHtml(text) {
+      const urls = extractUrls(text);
+      if (urls.length === 0) return '';
+      const links = urls.map(url => {
+        const shortLabel = url.replace(/^https?:\/\//, '');
+        return `<a class="url-badge" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">🔗 ${escapeHtml(shortLabel)}</a>`;
+      }).join('');
+      return `<div class="url-badges">${links}</div>`;
+    }
+
+    function updateModalUrls() {
+      const desc = document.getElementById('editDescription').value;
+      const urls = extractUrls(desc);
+      const container = document.getElementById('modalUrlList');
+      if (urls.length === 0) {
+        container.innerHTML = '';
+        return;
+      }
+      container.innerHTML = urls.map(url =>
+        `<a class="url-badge" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">🔗 ${escapeHtml(url)}</a>`
+      ).join('');
+    }
+
+    function updateModalDateNote() {
+      const dateVal = document.getElementById('editDate').value;
+      const noteEl = document.getElementById('modalDateNote');
+      if (!dateVal || !noteEl) {
+        if (noteEl) noteEl.textContent = '';
+        return;
+      }
+      const parts = dateVal.split('-');
+      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      const dow = d.getDay();
+      const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+      const holidayName = currentHolidaysMap[dateVal] || '';
+
+      if (holidayName || dow === 0) {
+        noteEl.className = 'modal-date-note warn-red';
+        noteEl.textContent = `※ ${weekdays[dow]}曜日${holidayName ? `（${holidayName}）` : ''}です`;
+      } else if (dow === 6) {
+        noteEl.className = 'modal-date-note warn-blue';
+        noteEl.textContent = '※ 土曜日です';
+      } else {
+        noteEl.textContent = '';
+      }
+    }
+
+    function shiftModalDate(days) {
+      const input = document.getElementById('editDate');
+      if (!input || !input.value) return;
+      const parts = input.value.split('-');
+      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]) + days);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      input.value = `${yyyy}-${mm}-${dd}`;
+      updateModalDateNote();
+    }
+
+    function openEditModal(id) {
+      closeInputMiniCal();
+      const task = currentTasksMap[id];
+      if (!task) return;
+
+      document.getElementById('editTaskId').value = task.id;
+      document.getElementById('editTitle').value = task.title;
+      document.getElementById('editDate').value = task.dateInput || '';
+      document.getElementById('editTime').value = task.time || '';
+      document.getElementById('editDescription').value = task.description || '';
+      updateModalDateNote();
+      updateModalUrls();
+
+      document.getElementById('editModal').classList.add('open');
+    }
+
+    function closeEditModal() {
+      document.getElementById('editModal').classList.remove('open');
+    }
+
+    function closeModalOnBg(e) {
+      if (e.target.id === 'editModal') {
+        closeEditModal();
+      }
+    }
+
+    function clearEditTime() {
+      document.getElementById('editTime').value = '';
+    }
+
+    async function saveTaskEdit() {
+      const id = document.getElementById('editTaskId').value;
+      const title = document.getElementById('editTitle').value.trim();
+      const dateStr = document.getElementById('editDate').value;
+      const timeStr = document.getElementById('editTime').value;
+      const description = document.getElementById('editDescription').value;
+      const saveBtn = document.getElementById('saveEditBtn');
+
+      if (!title) {
+        alert('タスク名を入力してください');
+        return;
+      }
+      if (!dateStr) {
+        alert('日付を選択してください');
+        return;
+      }
+
+      saveBtn.disabled = true;
+      saveBtn.textContent = '保存中...';
+
+      try {
+        const data = await callGasApi({
+          action: 'update',
+          id: id,
+          title: title,
+          dateStr: dateStr,
+          timeStr: timeStr,
+          description: description
+        });
+        closeEditModal();
+        currentHolidaysMap = data.holidays;
+        renderWeekCalendar(data.holidays);
+        renderTasks(data.tasks);
+      } catch (err) {
+        handleError(err);
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = '保存';
+      }
+    }
+
+    function getRelativeDaysLabel(dateInputStr) {
+      if (!dateInputStr) return '';
+      const parts = dateInputStr.split('-');
+      if (parts.length !== 3) return '';
+
+      const target = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+      const diffDays = Math.round((target - today) / (1000 * 60 * 60 * 24));
+
+      if (diffDays === 0) return '今日';
+      if (diffDays === 1) return '明日';
+      if (diffDays > 1) return `あと${diffDays}日`;
+      return `${Math.abs(diffDays)}日前`;
+    }
+
+    function getDividerStyleInfo(dateInputStr, isOverdue) {
+      if (!dateInputStr) {
+        return { className: isOverdue ? ' overdue' : '', holidayName: '' };
+      }
+      const parts = dateInputStr.split('-');
+      if (parts.length !== 3) {
+        return { className: isOverdue ? ' overdue' : '', holidayName: '' };
+      }
+
+      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      const dow = d.getDay();
+      const holidayName = currentHolidaysMap[dateInputStr] || '';
+
+      const classes = [];
+      if (isOverdue) classes.push('overdue');
+      if (dow === 6) classes.push('sat');
+      if (dow === 0) classes.push('sun');
+      if (holidayName) classes.push('holiday');
+
+      return {
+        className: classes.length > 0 ? ' ' + classes.join(' ') : '',
+        holidayName: holidayName
+      };
+    }
+
+    function renderTasks(tasks) {
+      latestTasksList = tasks || [];
+      currentTasksMap = {};
+      latestTasksList.forEach(t => {
+        currentTasksMap[t.id] = t;
+      });
+
+      const activeTasks = latestTasksList.filter(t => !t.isCompleted && !t.isDeleted);
+      const completedTasks = latestTasksList.filter(t => t.isCompleted && !t.isDeleted);
+      const deletedTasks = latestTasksList.filter(t => t.isDeleted);
+
+      const countActiveEl = document.getElementById('countActive');
+      const countCompletedEl = document.getElementById('countCompleted');
+      const countDeletedEl = document.getElementById('countDeleted');
+      if (countActiveEl) countActiveEl.textContent = activeTasks.length;
+      if (countCompletedEl) countCompletedEl.textContent = completedTasks.length;
+      if (countDeletedEl) countDeletedEl.textContent = deletedTasks.length;
+
+      // 1. 「未完了」ペイン描画
+      const paneActive = document.getElementById('paneActive');
+      if (paneActive) {
+        let htmlActive = '';
+        const overdueTasks = activeTasks.filter(t => t.isOverdue);
+        if (overdueTasks.length > 0) {
+          htmlActive += `
+            <div class="bulk-action-bar">
+              <span class="bulk-action-text">期限切れのタスクが ${overdueTasks.length} 件あります</span>
+              <button type="button" class="bulk-action-btn" onclick="moveAllOverdueToToday(${overdueTasks.length}, this)">すべて今日へ移動</button>
+            </div>
+          `;
+        }
+
+        if (activeTasks.length === 0) {
+          htmlActive += '<p class="status-msg">未完了のタスクはありません</p>';
+        } else {
+          let currentLabel = '';
+          activeTasks.forEach(t => {
+            if (t.dateLabel !== currentLabel) {
+              currentLabel = t.dateLabel;
+              const styleInfo = getDividerStyleInfo(t.dateInput, t.isOverdue);
+              const relLabel = getRelativeDaysLabel(t.dateInput);
+              const subParts = [];
+              if (relLabel) subParts.push(relLabel);
+              if (styleInfo.holidayName) subParts.push(styleInfo.holidayName);
+              const relHtml = subParts.length > 0
+                ? `<span class="relative-days">・ ${escapeHtml(subParts.join(' / '))}</span>`
+                : '';
+              htmlActive += `<div class="date-divider${styleInfo.className}">${escapeHtml(t.dateLabel)}${relHtml}</div>`;
+            }
+
+            const itemOverdueClass = t.isOverdue ? ' overdue' : '';
+            const descPreview = t.description
+              ? `<div class="task-desc-preview">${escapeHtml(t.description)}</div>`
+              : '';
+            const urlBadges = buildUrlBadgesHtml(t.description);
+
+            htmlActive += `
+              <div class="task-item${itemOverdueClass}">
+                <input type="checkbox" onchange="toggleTask('${t.id}', this)">
+                <div class="task-content" onclick="openEditModal('${t.id}')">
+                  <div class="task-title">${escapeHtml(t.title)}</div>
+                  ${descPreview}
+                  ${urlBadges}
+                </div>
+                ${t.time ? `<span class="task-meta" onclick="openEditModal('${t.id}')">${escapeHtml(t.time)}</span>` : ''}
+                <button class="postpone-btn" title="先送り" onclick="postponeTask('${t.id}', this)">翌</button>
+                <button class="delete-btn" title="削除済みへ移動" onclick="deleteTask('${t.id}', this)">${TRASH_ICON_SVG}</button>
+              </div>
+            `;
+          });
+        }
+        paneActive.innerHTML = htmlActive;
+      }
+
+      // 2. 「完了済み」ペイン描画
+      const paneCompleted = document.getElementById('paneCompleted');
+      if (paneCompleted) {
+        let htmlCompleted = '';
+        if (completedTasks.length === 0) {
+          htmlCompleted += '<p class="status-msg">完了済みのタスクはありません</p>';
+        } else {
+          htmlCompleted += '<div class="tab-hint">直近7日以内の完了済みタスクを表示しています</div>';
+          const sortedCompleted = [...completedTasks].sort((a, b) => b.timestamp - a.timestamp);
+          sortedCompleted.forEach(t => {
+            const metaText = t.time ? `${t.dateLabel} ${t.time}` : t.dateLabel;
+            const descPreview = t.description
+              ? `<div class="task-desc-preview">${escapeHtml(t.description)}</div>`
+              : '';
+            const urlBadges = buildUrlBadgesHtml(t.description);
+
+            htmlCompleted += `
+              <div class="task-item completed">
+                <input type="checkbox" checked onchange="toggleTask('${t.id}', this)">
+                <div class="task-content" onclick="openEditModal('${t.id}')">
+                  <div class="task-title">${escapeHtml(t.title)}</div>
+                  ${descPreview}
+                  ${urlBadges}
+                </div>
+                <span class="task-meta" onclick="openEditModal('${t.id}')">${escapeHtml(metaText)}</span>
+                <button class="delete-btn" title="削除済みへ移動" onclick="deleteTask('${t.id}', this)">${TRASH_ICON_SVG}</button>
+              </div>
+            `;
+          });
+        }
+        paneCompleted.innerHTML = htmlCompleted;
+      }
+
+      // 3. 「削除済み」ペイン描画
+      const paneDeleted = document.getElementById('paneDeleted');
+      if (paneDeleted) {
+        let htmlDeleted = '';
+        if (deletedTasks.length > 0) {
+          htmlDeleted += `
+            <div class="bulk-action-bar">
+              <span class="bulk-action-text">削除済みの予定が ${deletedTasks.length} 件あります</span>
+              <button type="button" class="bulk-action-btn" onclick="emptyTrashTasks(${deletedTasks.length}, this)">ゴミ箱を空にする</button>
+            </div>
+          `;
+        }
+
+        if (deletedTasks.length === 0) {
+          htmlDeleted += '<p class="status-msg">削除済みのタスクはありません</p>';
+        } else {
+          htmlDeleted += '<div class="tab-hint">直近7日以内に削除した予定を表示しています（「復元」で未完了へ戻せます）</div>';
+          const sortedDeleted = [...deletedTasks].sort((a, b) => b.timestamp - a.timestamp);
+          sortedDeleted.forEach(t => {
+            const metaText = t.time ? `${t.dateLabel} ${t.time}` : t.dateLabel;
+            const descPreview = t.description
+              ? `<div class="task-desc-preview">${escapeHtml(t.description)}</div>`
+              : '';
+            const urlBadges = buildUrlBadgesHtml(t.description);
+
+            htmlDeleted += `
+              <div class="task-item deleted">
+                <div class="task-content" onclick="openEditModal('${t.id}')">
+                  <div class="task-title">${escapeHtml(t.title)}</div>
+                  ${descPreview}
+                  ${urlBadges}
+                </div>
+                <span class="task-meta" onclick="openEditModal('${t.id}')">${escapeHtml(metaText)}</span>
+                <button class="restore-btn" title="未完了へ戻す" onclick="restoreTask('${t.id}', this)">復元</button>
+                <button class="delete-btn" title="完全に削除" onclick="permanentDeleteTask('${t.id}', '${escapeJsString(t.title)}', this)">${TRASH_ICON_SVG}</button>
+              </div>
+            `;
+          });
+        }
+        paneDeleted.innerHTML = htmlDeleted;
+      }
+    }
+
+    function handleError(err) {
+      alert('エラーが発生しました: ' + (err.message || err));
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    function escapeJsString(str) {
+      return str.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+</html>
