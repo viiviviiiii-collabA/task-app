@@ -250,7 +250,7 @@
       margin: 0 auto;
     }
 
-    /* 上部一括操作バナー（期限切れ一括移動 / ゴミ箱を空にする） */
+    /* 上部一括操作バナー */
     .bulk-action-bar {
       display: flex;
       align-items: center;
@@ -288,7 +288,7 @@
       cursor: not-allowed;
     }
 
-    /* 日付区切り線（平日：水色 / 土曜：濃い青 / 日曜・祝日・期限切れ：赤） */
+    /* 日付区切り線 */
     .date-divider {
       display: flex;
       align-items: center;
@@ -717,26 +717,42 @@
       line-height: 1.4;
     }
     /* ミニカレンダー色分けルール設定UI */
-    .color-rule-add-row {
+    .color-rule-form-stack {
       display: flex;
-      flex-wrap: wrap;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .color-rule-top-row {
+      display: flex;
       gap: 6px;
       align-items: center;
     }
-    .color-rule-add-row input[type="text"] {
-      flex: 1 1 130px;
+    .color-rule-top-row select {
+      width: 100%;
+      padding: 9px 10px;
+      font-size: 13px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .color-rule-bottom-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .color-rule-bottom-row input[type="text"] {
+      flex: 1;
       min-width: 0;
-      padding: 10px 10px;
+      padding: 9px 10px;
       font-size: 14px;
     }
-    .color-rule-add-row select {
-      padding: 10px 6px;
-      font-size: 12px;
+    .color-rule-bottom-row select {
+      padding: 9px 8px;
+      font-size: 13px;
       font-weight: bold;
       cursor: pointer;
     }
     .rule-add-btn {
-      padding: 10px 12px;
+      padding: 9px 14px;
       font-size: 13px;
       font-weight: bold;
       background: #2c2c2c;
@@ -762,18 +778,24 @@
       background: #252525;
       border: 1px solid #343434;
       border-radius: 8px;
-      padding: 7px 10px;
+      padding: 8px 10px;
       gap: 8px;
     }
     .color-rule-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+    .color-rule-main {
       display: flex;
       align-items: center;
       gap: 6px;
       min-width: 0;
     }
     .color-swatch {
-      width: 15px;
-      height: 15px;
+      width: 14px;
+      height: 14px;
       border-radius: 4px;
       flex-shrink: 0;
       border: 1px solid rgba(255,255,255,0.25);
@@ -791,21 +813,14 @@
       color: #9aa0a6;
       white-space: nowrap;
     }
-    .rule-scope-badge {
+    .rule-cal-badge {
       font-size: 10px;
       font-weight: bold;
-      padding: 2px 5px;
-      border-radius: 4px;
-      background: rgba(79, 195, 247, 0.14);
-      color: #4fc3f7;
-      border: 1px solid rgba(79, 195, 247, 0.35);
+      color: #8ab4f8;
+      padding-left: 20px;
       white-space: nowrap;
-      flex-shrink: 0;
-    }
-    .rule-scope-badge.all {
-      background: #2e2e2e;
-      color: #9aa0a6;
-      border-color: #424242;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .rule-del-btn {
       background: transparent;
@@ -960,7 +975,7 @@
       </div>
       <div id="weekScroll" class="week-scroll" onscroll="handleWeekScroll('top')"></div>
 
-      <!-- 3タブ切り替えバー（タップでもスワイプでも切り替え可能） -->
+      <!-- 3タブ切り替えバー -->
       <div class="tab-bar">
         <button type="button" class="tab-btn active" data-tab="active" onclick="switchTab('active')">未完了 (<span id="countActive">0</span>)</button>
         <button type="button" class="tab-btn" data-tab="completed" onclick="switchTab('completed')">完了済み (<span id="countCompleted">0</span>)</button>
@@ -1024,24 +1039,25 @@
 
       <div class="form-group">
         <label>ミニカレンダー色分けルール（特定の予定がある日のセル色）</label>
-        <p class="modal-subtitle" style="margin-bottom: 8px;">指定キーワードを含む予定がある日のミニカレンダーセル色を変更します。「直接のみ」を選ぶと、Googleカレンダーに直接記入した予定だけを対象にします。</p>
-        <div class="color-rule-add-row">
-          <input type="text" id="newRuleKeyword" placeholder="例: 夜勤, 出張, 病院" onkeydown="if(event.key==='Enter'){event.preventDefault();addCalColorRule();}">
-          <select id="newRuleScope" title="対象予定の絞り込み">
-            <option value="direct">直接のみ</option>
-            <option value="all">すべて</option>
-          </select>
-          <select id="newRuleColor" title="セルの色">
-            <option value="green">緑</option>
-            <option value="purple">紫</option>
-            <option value="orange">橙</option>
-            <option value="yellow">黄</option>
-            <option value="pink">ピンク</option>
-            <option value="cyan">水色</option>
-            <option value="blue">青</option>
-            <option value="red">赤</option>
-          </select>
-          <button type="button" class="rule-add-btn" onclick="addCalColorRule()">追加</button>
+        <p class="modal-subtitle" style="margin-bottom: 8px;">対象カレンダーとキーワードを指定すると、該当する予定がある日のセル色が変わります（上から順に優先）。</p>
+        <div class="color-rule-form-stack">
+          <div class="color-rule-top-row">
+            <select id="newRuleTarget" title="対象カレンダーの選択"></select>
+          </div>
+          <div class="color-rule-bottom-row">
+            <input type="text" id="newRuleKeyword" placeholder="キーワード（例: 夜勤, 出張）" onkeydown="if(event.key==='Enter'){event.preventDefault();addCalColorRule();}">
+            <select id="newRuleColor" title="セルの色">
+              <option value="green">緑</option>
+              <option value="purple">紫</option>
+              <option value="orange">橙</option>
+              <option value="yellow">黄</option>
+              <option value="pink">ピンク</option>
+              <option value="cyan">水色</option>
+              <option value="blue">青</option>
+              <option value="red">赤</option>
+            </select>
+            <button type="button" class="rule-add-btn" onclick="addCalColorRule()">追加</button>
+          </div>
         </div>
         <div id="colorRuleList" class="color-rule-list"></div>
       </div>
@@ -1116,8 +1132,10 @@
     let latestTasksList = [];
     let currentTasksMap = {};
     let currentHolidaysMap = {};
+    let currentCalendarsList = [];
     let currentCalEventsMap = {};
     let currentDirectCalEventsMap = {};
+    let currentEventsByCalendar = {};
     let calColorRules = loadCalColorRules();
     let weekDatesList = [];
     let lastSyncTime = 0;
@@ -1160,7 +1178,8 @@
 
     window.onload = () => {
       updateSkipToggleUI();
-      renderWeekCalendar(currentHolidaysMap, currentCalEventsMap, currentDirectCalEventsMap);
+      populateCalendarTargetSelect();
+      renderWeekCalendar();
 
       if (!hasApiConfig()) {
         showUnconfiguredMessage();
@@ -1227,6 +1246,45 @@
       }
     }
 
+    // 対象カレンダー選択プルダウンを構築
+    function populateCalendarTargetSelect() {
+      const select = document.getElementById('newRuleTarget');
+      if (!select) return;
+
+      const prevVal = select.value;
+      let optionsHtml = `
+        <option value="direct">マイカレンダー（直接記入のみ）</option>
+        <option value="all_primary">マイカレンダー（すべて）</option>
+        <option value="every_calendar">すべてのカレンダー（サブ含む）</option>
+      `;
+
+      // サブカレンダー一覧を追加
+      (currentCalendarsList || []).forEach(c => {
+        if (!c.isPrimary) {
+          optionsHtml += `<option value="cal:${escapeHtml(c.id)}">📅 ${escapeHtml(c.name)}</option>`;
+        }
+      });
+
+      select.innerHTML = optionsHtml;
+      if (prevVal && [...select.options].some(o => o.value === prevVal)) {
+        select.value = prevVal;
+      }
+    }
+
+    // ルールのターゲット識別子から表示用ラベルを返す
+    function getRuleTargetDisplayLabel(rule) {
+      const target = rule.target || rule.scope || 'direct';
+      if (target === 'direct') return 'マイカレンダー（直接記入のみ）';
+      if (target === 'all_primary' || target === 'all') return 'マイカレンダー（すべて）';
+      if (target === 'every_calendar') return 'すべてのカレンダー（サブ含む）';
+      if (target.startsWith('cal:')) {
+        const calId = target.slice(4);
+        const found = (currentCalendarsList || []).find(c => c.id === calId);
+        return found ? `📅 ${found.name}` : (rule.targetLabel || '他のカレンダー');
+      }
+      return 'マイカレンダー（直接記入のみ）';
+    }
+
     function renderColorRulesList() {
       const container = document.getElementById('colorRuleList');
       if (!container) return;
@@ -1238,18 +1296,17 @@
 
       container.innerHTML = calColorRules.map((rule, idx) => {
         const preset = CAL_COLOR_PRESETS[rule.colorKey] || CAL_COLOR_PRESETS.green;
-        const isDirectOnly = (rule.scope === 'direct');
-        const scopeBadge = isDirectOnly
-          ? '<span class="rule-scope-badge">直接のみ</span>'
-          : '<span class="rule-scope-badge all">すべて</span>';
+        const targetLabel = getRuleTargetDisplayLabel(rule);
 
         return `
           <div class="color-rule-item">
             <div class="color-rule-info">
-              <span class="color-swatch" style="background: ${preset.swatch};"></span>
-              <span class="color-rule-keyword">${escapeHtml(rule.keyword)}</span>
-              <span class="color-rule-label">（${escapeHtml(preset.label)}）</span>
-              ${scopeBadge}
+              <div class="color-rule-main">
+                <span class="color-swatch" style="background: ${preset.swatch};"></span>
+                <span class="color-rule-keyword">${escapeHtml(rule.keyword)}</span>
+                <span class="color-rule-label">（${escapeHtml(preset.label)}）</span>
+              </div>
+              <div class="rule-cal-badge">${escapeHtml(targetLabel)}</div>
             </div>
             <button type="button" class="rule-del-btn" onclick="removeCalColorRule(${idx})">削除</button>
           </div>
@@ -1259,30 +1316,39 @@
 
     function addCalColorRule() {
       const kwInput = document.getElementById('newRuleKeyword');
-      const scopeSelect = document.getElementById('newRuleScope');
+      const targetSelect = document.getElementById('newRuleTarget');
       const colorSelect = document.getElementById('newRuleColor');
-      if (!kwInput || !scopeSelect || !colorSelect) return;
+      if (!kwInput || !targetSelect || !colorSelect) return;
 
       const keyword = kwInput.value.trim();
-      const scope = scopeSelect.value; // 'direct' or 'all'
+      const target = targetSelect.value;
+      const targetLabel = targetSelect.options[targetSelect.selectedIndex]
+        ? targetSelect.options[targetSelect.selectedIndex].textContent
+        : '';
       const colorKey = colorSelect.value;
+
       if (!keyword) {
         alert('キーワードを入力してください');
         return;
       }
 
-      calColorRules.push({ keyword: keyword, scope: scope, colorKey: colorKey });
+      calColorRules.push({
+        keyword: keyword,
+        target: target,
+        targetLabel: targetLabel,
+        colorKey: colorKey
+      });
       saveCalColorRules();
       kwInput.value = '';
       renderColorRulesList();
-      renderWeekCalendar(currentHolidaysMap, currentCalEventsMap, currentDirectCalEventsMap);
+      renderWeekCalendar();
     }
 
     function removeCalColorRule(index) {
       calColorRules.splice(index, 1);
       saveCalColorRules();
       renderColorRulesList();
-      renderWeekCalendar(currentHolidaysMap, currentCalEventsMap, currentDirectCalEventsMap);
+      renderWeekCalendar();
     }
 
     function openSettingsModal() {
@@ -1290,6 +1356,7 @@
       const cfg = getApiConfig();
       document.getElementById('settingGasUrl').value = cfg.url;
       document.getElementById('settingSecretToken').value = cfg.token;
+      populateCalendarTargetSelect();
       renderColorRulesList();
       document.getElementById('settingsModal').classList.add('open');
     }
@@ -1430,16 +1497,21 @@
       return {
         tasks: json.tasks || [],
         holidays: json.holidays || {},
+        calendars: json.calendars || [],
         calendarEvents: json.calendarEvents || {},
-        directCalendarEvents: json.directCalendarEvents || {}
+        directCalendarEvents: json.directCalendarEvents || {},
+        eventsByCalendar: json.eventsByCalendar || {}
       };
     }
 
     function applyApiResponseData(data) {
       currentHolidaysMap = data.holidays;
+      currentCalendarsList = data.calendars;
       currentCalEventsMap = data.calendarEvents;
       currentDirectCalEventsMap = data.directCalendarEvents;
-      renderWeekCalendar(data.holidays, data.calendarEvents, data.directCalendarEvents);
+      currentEventsByCalendar = data.eventsByCalendar;
+      populateCalendarTargetSelect();
+      renderWeekCalendar();
       renderTasks(data.tasks);
     }
 
@@ -1697,16 +1769,33 @@
       }
     }
 
-    // 指定日の予定タイトル一覧から、設定された色分けルール（「直接のみ」または「すべて」）に一致するスタイルを取得
-    function getMatchedDayColorRule(dateKey, allCalEventsMap, directCalEventsMap) {
+    // 指定日の予定タイトル一覧から、設定された色分けルールに一致するスタイルを取得
+    function getMatchedDayColorRule(dateKey) {
       if (!calColorRules || calColorRules.length === 0) return null;
 
       for (let r = 0; r < calColorRules.length; r++) {
         const rule = calColorRules[r];
         if (!rule || !rule.keyword) continue;
 
-        const sourceMap = (rule.scope === 'direct') ? directCalEventsMap : allCalEventsMap;
-        const titles = (sourceMap && sourceMap[dateKey]) ? sourceMap[dateKey] : [];
+        const target = rule.target || rule.scope || 'direct';
+        let titles = [];
+
+        if (target === 'direct') {
+          titles = (currentDirectCalEventsMap && currentDirectCalEventsMap[dateKey]) || [];
+        } else if (target === 'all_primary' || target === 'all') {
+          titles = (currentCalEventsMap && currentCalEventsMap[dateKey]) || [];
+        } else if (target === 'every_calendar') {
+          Object.keys(currentEventsByCalendar || {}).forEach(cId => {
+            const arr = currentEventsByCalendar[cId][dateKey];
+            if (arr && arr.length > 0) {
+              titles = titles.concat(arr);
+            }
+          });
+        } else if (target.startsWith('cal:')) {
+          const cId = target.slice(4);
+          titles = (currentEventsByCalendar && currentEventsByCalendar[cId] && currentEventsByCalendar[cId][dateKey]) || [];
+        }
+
         if (titles.length === 0) continue;
 
         const matchedTitle = titles.find(t => t.includes(rule.keyword));
@@ -1723,7 +1812,7 @@
     }
 
     // 上部ミニカレンダーと入力バー上のミニカレンダーの両方を描画
-    function renderWeekCalendar(holidays, allCalEventsMap, directCalEventsMap) {
+    function renderWeekCalendar() {
       const topScroll = document.getElementById('weekScroll');
       const inputScroll = document.getElementById('inputWeekScroll');
       if (!topScroll && !inputScroll) return;
@@ -1749,8 +1838,8 @@
         const shortDate = `${d.getMonth() + 1}/${d.getDate()}`;
 
         const dow = d.getDay();
-        const holidayName = holidays ? holidays[dateKey] : '';
-        const matchedRule = getMatchedDayColorRule(dateKey, allCalEventsMap, directCalEventsMap);
+        const holidayName = currentHolidaysMap ? currentHolidaysMap[dateKey] : '';
+        const matchedRule = getMatchedDayColorRule(dateKey);
         const offsetText = `+${i}日`;
 
         weekDatesList.push({
