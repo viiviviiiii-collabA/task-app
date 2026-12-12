@@ -871,7 +871,7 @@
   <!-- 下部固定：入力時ミニカレンダー＋休日警告＋入力バー -->
   <div id="inputBarWrapper" class="input-bar-wrapper">
     <!-- 入力フォーカス時に表示されるミニカレンダー -->
-    <div id="inputMiniCal" class="input-mini-cal" onmousedown="preventInputBlur(event)" ontouchstart="preventInputBlur(event)">
+    <div id="inputMiniCal" class="input-mini-cal">
       <div class="input-mini-cal-top">
         <div class="input-mini-cal-left">
           <span id="inputCalRangeLabel"></span>
@@ -887,7 +887,7 @@
 
     <div id="inputWarning" class="input-warning"></div>
     <div class="input-bar">
-      <input type="text" id="taskInput" onfocus="openInputMiniCal()" oninput="checkInputHolidayWarning()" placeholder="例: 会議 4 9時半 / 提出 7!（!で休日回避）">
+      <input type="text" id="taskInput" onfocus="openInputMiniCal()" onclick="openInputMiniCal()" oninput="checkInputHolidayWarning()" placeholder="例: 会議 4 9時半 / 提出 7!（!で休日回避）">
       <button id="addBtn" class="add-btn" onclick="submitTask()">追加</button>
     </div>
   </div>
@@ -1014,7 +1014,7 @@
       }
     });
 
-    // 入力バー領域外（リスト領域など）をタップしたら入力ミニカレンダーを閉じる
+    // 入力バー領域外（リスト領域など）をタップしたらミニカレンダーを閉じ、入力欄のフォーカスも解除する
     document.addEventListener('pointerdown', (e) => {
       const wrapper = document.getElementById('inputBarWrapper');
       const miniCal = document.getElementById('inputMiniCal');
@@ -1038,14 +1038,10 @@
       if (miniCal) {
         miniCal.classList.remove('open');
       }
-    }
-
-    // ミニカレンダー内のボタン・セル操作で入力フォーカスやスクロールを妨げない制御
-    function preventInputBlur(e) {
-      if (e.target.closest('.mini-cal-close-btn')) {
-        return;
+      const input = document.getElementById('taskInput');
+      if (input && document.activeElement === input) {
+        input.blur();
       }
-      // スクロール自体は許可しつつ、フォーカス喪失を防ぐ
     }
 
     function showUnconfiguredMessage() {
