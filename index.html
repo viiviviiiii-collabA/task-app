@@ -1408,9 +1408,11 @@
       showUnconfiguredMessage();
     }
 
-    // タブ切り替え時にページ最上部へスクロール
+    // タブ切り替え時に一気にページ最上部へ戻す（即時スクロール）
     function scrollPageToTop() {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
     }
 
     function switchTab(tabName) {
