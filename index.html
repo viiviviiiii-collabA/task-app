@@ -46,27 +46,15 @@
       margin-bottom: 8px;
       padding: 0 2px;
       font-weight: bold;
-      gap: 6px;
+      gap: 8px;
+      min-height: 22px;
     }
-    .week-range-group {
+    .header-actions {
       display: flex;
       align-items: center;
       gap: 5px;
-      white-space: nowrap;
       flex-shrink: 0;
-    }
-    .week-tag {
-      font-size: 10px;
-      padding: 2px 5px;
-      border-radius: 4px;
-      background: #252525;
-      color: #4fc3f7;
-    }
-    .header-right {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      min-width: 0;
+      margin-left: auto;
     }
     .holiday-note {
       color: #9aa0a6;
@@ -74,6 +62,8 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      min-width: 0;
+      flex: 1;
     }
     .note-sep {
       color: #9aa0a6;
@@ -526,19 +516,7 @@
       font-weight: bold;
       color: #9aa0a6;
       gap: 6px;
-    }
-    .input-mini-cal-left {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-    .input-mini-cal-right {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      min-width: 0;
+      min-height: 20px;
     }
     .mini-cal-close-btn {
       background: transparent;
@@ -549,6 +527,7 @@
       font-size: 11px;
       cursor: pointer;
       flex-shrink: 0;
+      margin-left: auto;
     }
     .mini-cal-close-btn:hover {
       color: #f1f3f4;
@@ -961,12 +940,8 @@
   <div class="week-cal-wrapper">
     <div class="week-cal-inner">
       <div class="week-cal-header">
-        <div class="week-range-group">
-          <span id="weekRangeLabel"></span>
-          <span id="weekTag" class="week-tag">今週</span>
-        </div>
-        <div class="header-right">
-          <span id="holidayNote" class="holiday-note"></span>
+        <span id="holidayNote" class="holiday-note"></span>
+        <div class="header-actions">
           <button type="button" id="skipToggleBtn" class="skip-toggle-btn" title="「翌」ボタンで土日祝・休日をスキップして翌営業日へ送る設定" onclick="toggleSkipHolidays()">翌:営業日</button>
           <button type="button" id="settingsBtn" class="icon-header-btn" title="設定" onclick="openSettingsModal()">⚙</button>
         </div>
@@ -999,14 +974,8 @@
   <div id="inputBarWrapper" class="input-bar-wrapper">
     <div id="inputMiniCal" class="input-mini-cal">
       <div class="input-mini-cal-top">
-        <div class="input-mini-cal-left">
-          <span id="inputCalRangeLabel"></span>
-          <span id="inputCalWeekTag" class="week-tag">今週</span>
-        </div>
-        <div class="input-mini-cal-right">
-          <span id="inputCalHolidayNote" class="holiday-note"></span>
-          <button type="button" class="mini-cal-close-btn" title="カレンダーを閉じる" onclick="closeInputMiniCal()">✕</button>
-        </div>
+        <span id="inputCalHolidayNote" class="holiday-note"></span>
+        <button type="button" class="mini-cal-close-btn" title="カレンダーを閉じる" onclick="closeInputMiniCal()">✕</button>
       </div>
       <div id="inputWeekScroll" class="week-scroll" onscroll="handleWeekScroll('input')"></div>
     </div>
@@ -1931,8 +1900,6 @@
     function updateWeekHeaderByScroll(target) {
       const isInput = (target === 'input');
       const scrollContainer = document.getElementById(isInput ? 'inputWeekScroll' : 'weekScroll');
-      const rangeLabel = document.getElementById(isInput ? 'inputCalRangeLabel' : 'weekRangeLabel');
-      const weekTag = document.getElementById(isInput ? 'inputCalWeekTag' : 'weekTag');
       const holidayNote = document.getElementById(isInput ? 'inputCalHolidayNote' : 'holidayNote');
 
       if (!scrollContainer || weekDatesList.length === 0) return;
@@ -1943,17 +1910,6 @@
       const startIndex = Math.min(14, Math.max(0, Math.round(scrollContainer.scrollLeft / cellStep)));
       const endIndex = Math.min(20, startIndex + 6);
 
-      const firstItem = weekDatesList[startIndex];
-      const lastItem = weekDatesList[endIndex];
-
-      if (rangeLabel && firstItem && lastItem) {
-        rangeLabel.textContent = `${firstItem.yyyy}年 ${firstItem.shortDate} 〜 ${lastItem.shortDate}`;
-      }
-      if (weekTag) {
-        if (startIndex < 4) weekTag.textContent = '今週';
-        else if (startIndex < 11) weekTag.textContent = '翌週';
-        else weekTag.textContent = '翌々週';
-      }
       if (holidayNote) {
         const visibleSegments = [];
         for (let k = startIndex; k <= endIndex; k++) {
