@@ -69,11 +69,14 @@
       min-width: 0;
     }
     .holiday-note {
-      color: #ff6b6b;
+      color: #9aa0a6;
       font-size: 11px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+    .note-sep {
+      color: #9aa0a6;
     }
     .skip-toggle-btn {
       background: #1e293b;
@@ -1039,7 +1042,7 @@
 
       <div class="form-group">
         <label>ミニカレンダー色分けルール（特定の予定がある日のセル色）</label>
-        <p class="modal-subtitle" style="margin-bottom: 8px;">対象カレンダーとキーワードを指定すると、該当する予定がある日のセル色が変わります（上から順に優先）。</p>
+        <p class="modal-subtitle" style="margin-bottom: 8px;">対象カレンダーとキーワードを指定すると、該当する予定がある日のセル色とヘッダー予定文字色が変わります（上から順に優先）。</p>
         <div class="color-rule-form-stack">
           <div class="color-rule-top-row">
             <select id="newRuleTarget" title="対象カレンダーの選択"></select>
@@ -1115,16 +1118,19 @@
     const STORAGE_KEY_TOKEN       = 'task_pwa_secret_token';
     const STORAGE_KEY_COLOR_RULES = 'task_pwa_cal_color_rules';
 
-    // ミニカレンダー用カラーパレット定義
+    // 祝日・休日のデフォルト文字色
+    const HOLIDAY_TEXT_COLOR = '#ff6b6b';
+
+    // ミニカレンダー用カラーパレット定義（背景・枠線・ヘッダー文字色）
     const CAL_COLOR_PRESETS = {
-      green:  { label: '緑',     bg: 'rgba(76, 175, 80, 0.24)',  border: '#66bb6a', swatch: '#66bb6a' },
-      purple: { label: '紫',     bg: 'rgba(171, 71, 188, 0.26)', border: '#ba68c8', swatch: '#ba68c8' },
-      orange: { label: '橙',     bg: 'rgba(255, 152, 0, 0.24)',  border: '#ffa726', swatch: '#ffa726' },
-      yellow: { label: '黄',     bg: 'rgba(253, 216, 53, 0.22)', border: '#fdd835', swatch: '#fdd835' },
-      pink:   { label: 'ピンク', bg: 'rgba(236, 64, 122, 0.25)', border: '#f06292', swatch: '#f06292' },
-      cyan:   { label: '水色',   bg: 'rgba(38, 198, 218, 0.24)', border: '#26c6da', swatch: '#26c6da' },
-      blue:   { label: '青',     bg: 'rgba(30, 136, 229, 0.28)', border: '#42a5f5', swatch: '#42a5f5' },
-      red:    { label: '赤',     bg: 'rgba(239, 83, 80, 0.25)',  border: '#ef5350', swatch: '#ef5350' }
+      green:  { label: '緑',     bg: 'rgba(76, 175, 80, 0.24)',  border: '#66bb6a', swatch: '#66bb6a', text: '#66bb6a' },
+      purple: { label: '紫',     bg: 'rgba(171, 71, 188, 0.26)', border: '#ba68c8', swatch: '#ba68c8', text: '#ce93d8' },
+      orange: { label: '橙',     bg: 'rgba(255, 152, 0, 0.24)',  border: '#ffa726', swatch: '#ffa726', text: '#ffb74d' },
+      yellow: { label: '黄',     bg: 'rgba(253, 216, 53, 0.22)', border: '#fdd835', swatch: '#fdd835', text: '#fff176' },
+      pink:   { label: 'ピンク', bg: 'rgba(236, 64, 122, 0.25)', border: '#f06292', swatch: '#f06292', text: '#f48fb1' },
+      cyan:   { label: '水色',   bg: 'rgba(38, 198, 218, 0.24)', border: '#26c6da', swatch: '#26c6da', text: '#4dd0e1' },
+      blue:   { label: '青',     bg: 'rgba(30, 136, 229, 0.28)', border: '#42a5f5', swatch: '#42a5f5', text: '#64b5f6' },
+      red:    { label: '赤',     bg: 'rgba(239, 83, 80, 0.25)',  border: '#ef5350', swatch: '#ef5350', text: '#ff6b6b' }
     };
 
     const TAB_ORDER = ['active', 'completed', 'deleted'];
@@ -1258,7 +1264,6 @@
         <option value="every_calendar">すべてのカレンダー（サブ含む）</option>
       `;
 
-      // サブカレンダー一覧を追加
       (currentCalendarsList || []).forEach(c => {
         if (!c.isPrimary) {
           optionsHtml += `<option value="cal:${escapeHtml(c.id)}">📅 ${escapeHtml(c.name)}</option>`;
@@ -1271,7 +1276,6 @@
       }
     }
 
-    // ルールのターゲット識別子から表示用ラベルを返す
     function getRuleTargetDisplayLabel(rule) {
       const target = rule.target || rule.scope || 'direct';
       if (target === 'direct') return 'マイカレンダー（直接記入のみ）';
@@ -1769,7 +1773,7 @@
       }
     }
 
-    // 指定日の予定タイトル一覧から、設定された色分けルールに一致するスタイルを取得
+    // 指定日の予定タイトル一覧から、設定された色分けルールに一致するスタイル（背景・枠・文字色）を取得
     function getMatchedDayColorRule(dateKey) {
       if (!calColorRules || calColorRules.length === 0) return null;
 
@@ -1804,11 +1808,20 @@
           return {
             bg: preset.bg,
             border: preset.border,
+            textColor: preset.text || preset.border,
             matchedTitle: matchedTitle
           };
         }
       }
       return null;
+    }
+
+    // ヘッダー表示用の色付きHTML文字列を生成するヘルパー
+    function buildColoredNoteHtml(segments) {
+      if (!segments || segments.length === 0) return '';
+      return segments.map(seg =>
+        `<span style="color: ${seg.color};">${escapeHtml(seg.text)}</span>`
+      ).join('<span class="note-sep"> , </span>');
     }
 
     // 上部ミニカレンダーと入力バー上のミニカレンダーの両方を描画
@@ -1847,7 +1860,8 @@
           yyyy: yyyy,
           shortDate: shortDate,
           holidayName: holidayName || '',
-          matchedTitle: matchedRule ? matchedRule.matchedTitle : ''
+          matchedTitle: matchedRule ? matchedRule.matchedTitle : '',
+          matchedTextColor: matchedRule ? matchedRule.textColor : ''
         });
 
         const classes = ['day-cell'];
@@ -1865,14 +1879,14 @@
         const noteParts = [];
         if (holidayName) noteParts.push(holidayName);
         if (matchedRule) noteParts.push(matchedRule.matchedTitle);
-        const noteText = noteParts.join(' / ');
+        const noteText = noteParts.join(' , ');
 
         const titleAttr = noteText
           ? `${shortDate} (${weekdays[dow]}) [${offsetText}] ${noteText}`
           : `${shortDate} (${weekdays[dow]}) [${offsetText}]`;
 
         html += `
-          <div class="${classes.join(' ')}" style="${inlineStyle}" title="${escapeHtml(titleAttr)}" onclick="selectCalendarDate('${shortDate}', '${escapeJsString(noteText)}')">
+          <div class="${classes.join(' ')}" style="${inlineStyle}" title="${escapeHtml(titleAttr)}" onclick="selectCalendarDate(${i}, '${shortDate}')">
             <span class="day-dow">${weekdays[dow]}</span>
             <span class="day-num">${d.getDate()}</span>
             <span class="day-offset">${offsetText}</span>
@@ -1941,27 +1955,52 @@
         else weekTag.textContent = '翌々週';
       }
       if (holidayNote) {
-        const visibleNotes = [];
+        const visibleSegments = [];
         for (let k = startIndex; k <= endIndex; k++) {
           const item = weekDatesList[k];
           if (!item) continue;
           if (item.holidayName) {
-            visibleNotes.push(`${item.shortDate} ${item.holidayName}`);
+            visibleSegments.push({
+              text: `${item.shortDate} ${item.holidayName}`,
+              color: HOLIDAY_TEXT_COLOR
+            });
           } else if (item.matchedTitle) {
-            visibleNotes.push(`${item.shortDate} ${item.matchedTitle}`);
+            visibleSegments.push({
+              text: `${item.shortDate} ${item.matchedTitle}`,
+              color: item.matchedTextColor || HOLIDAY_TEXT_COLOR
+            });
           }
         }
-        holidayNote.textContent = visibleNotes.join(' / ');
+        holidayNote.innerHTML = buildColoredNoteHtml(visibleSegments);
       }
     }
 
-    function selectCalendarDate(shortDate, noteText) {
+    function selectCalendarDate(dayIndex, shortDate) {
       const holidayNote = document.getElementById('holidayNote');
       const inputHolidayNote = document.getElementById('inputCalHolidayNote');
-      if (noteText) {
-        if (holidayNote) holidayNote.textContent = `${shortDate}：${noteText}`;
-        if (inputHolidayNote) inputHolidayNote.textContent = `${shortDate}：${noteText}`;
+      const item = weekDatesList[dayIndex];
+
+      if (item) {
+        const segments = [];
+        if (item.holidayName) {
+          segments.push({
+            text: `${shortDate}：${item.holidayName}`,
+            color: HOLIDAY_TEXT_COLOR
+          });
+        }
+        if (item.matchedTitle) {
+          segments.push({
+            text: item.holidayName ? item.matchedTitle : `${shortDate}：${item.matchedTitle}`,
+            color: item.matchedTextColor || HOLIDAY_TEXT_COLOR
+          });
+        }
+        if (segments.length > 0) {
+          const coloredHtml = buildColoredNoteHtml(segments);
+          if (holidayNote) holidayNote.innerHTML = coloredHtml;
+          if (inputHolidayNote) inputHolidayNote.innerHTML = coloredHtml;
+        }
       }
+
       const input = document.getElementById('taskInput');
       if (input) {
         const current = input.value.trim();
