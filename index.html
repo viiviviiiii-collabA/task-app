@@ -686,7 +686,7 @@
       margin-bottom: 6px;
       font-weight: bold;
     }
-    .form-group input, .form-group textarea {
+    .form-group input, .form-group select, .form-group textarea {
       width: 100%;
     }
     .form-group textarea {
@@ -724,6 +724,7 @@
       font-size: 14px;
     }
     .color-rule-bottom-row select {
+      width: auto;
       padding: 9px 8px;
       font-size: 13px;
       font-weight: bold;
@@ -982,12 +983,12 @@
 
     <div id="inputWarning" class="input-warning"></div>
     <div class="input-bar">
-      <input type="text" id="taskInput" onfocus="openInputMiniCal()" onclick="openInputMiniCal()" oninput="checkInputHolidayWarning()" placeholder="例: 会議 4 9時半 / 提出 7!（!で休日回避）">
+      <input type="text" id="taskInput" onfocus="openInputMiniCal()" onclick="openInputMiniCal()" oninput="checkInputHolidayWarning()" placeholder="例: 会議 4 9時半 / 買い物 2 午前">
       <button id="addBtn" class="add-btn" onclick="submitTask()">追加</button>
     </div>
   </div>
 
-  <!-- 設定モーダル（API接続設定 ＋ ミニカレンダー色分けルール） -->
+  <!-- 設定モーダル（API接続設定 ＋ ソート設定 ＋ ミニカレンダー色分けルール） -->
   <div id="settingsModal" class="modal-overlay" onclick="closeSettingsOnBg(event)">
     <div class="modal-box">
       <h3 class="modal-title">設定</h3>
@@ -1000,6 +1001,16 @@
       <div class="form-group">
         <label for="settingSecretToken">合言葉（SECRET_TOKEN）</label>
         <input type="text" id="settingSecretToken" placeholder="Code.gs に設定した合言葉を入力" autocomplete="off">
+      </div>
+
+      <hr class="modal-section-divider">
+
+      <div class="form-group">
+        <label for="settingSortOrder">タスクの表示順（同じ日付内）</label>
+        <select id="settingSortOrder" onchange="changeTaskSortOrder()">
+          <option value="timed_first">時間指定を先・終日を下に表示</option>
+          <option value="allday_first">終日を先・時間指定を下に表示</option>
+        </select>
       </div>
 
       <hr class="modal-section-divider">
@@ -1081,6 +1092,7 @@
     const STORAGE_KEY_URL         = 'task_pwa_gas_api_url';
     const STORAGE_KEY_TOKEN       = 'task_pwa_secret_token';
     const STORAGE_KEY_COLOR_RULES = 'task_pwa_cal_color_rules';
+    const STORAGE_KEY_SORT_ORDER  = 'task_pwa_sort_order';
 
     // 祝日・休日のデフォルト文字色
     const HOLIDAY_TEXT_COLOR = '#ff6b6b';
@@ -1107,6 +1119,7 @@
     let currentDirectCalEventsMap = {};
     let currentEventsByCalendar = {};
     let calColorRules = loadCalColorRules();
+    let taskSortOrder = localStorage.getItem(STORAGE_KEY_SORT_ORDER) || 'timed_first';
     let weekDatesList = [];
     let lastSyncTime = 0;
 
@@ -1214,6 +1227,14 @@
           </div>
         `;
       }
+    }
+
+    function changeTaskSortOrder() {
+      const sel = document.getElementById('settingSortOrder');
+      if (!sel) return;
+      taskSortOrder = sel.value;
+      localStorage.setItem(STORAGE_KEY_SORT_ORDER, taskSortOrder);
+      renderTasks(latestTasksList);
     }
 
     // 対象カレンダー選択プルダウンを構築
@@ -1324,6 +1345,8 @@
       const cfg = getApiConfig();
       document.getElementById('settingGasUrl').value = cfg.url;
       document.getElementById('settingSecretToken').value = cfg.token;
+      const sortSel = document.getElementById('settingSortOrder');
+      if (sortSel) sortSel.value = taskSortOrder;
       populateCalendarTargetSelect();
       renderColorRulesList();
       document.getElementById('settingsModal').classList.add('open');
@@ -1667,7 +1690,7 @@
 
       let avoidHoliday = false;
       const lastToken = parts[parts.length - 1];
-      if (/^(\d{1,2}:\d{2}|\d{1,2}時(?:半|\d{1,2}分?)?)!?$/.test(lastToken)) {
+      if (/^(?:午前|午後|\d{1,2}:\d{2}|\d{1,2}時(?:半|\d{1,2}分?)?)!?$/.test(lastToken)) {
         if (lastToken.endsWith('!')) avoidHoliday = true;
         parts.pop();
       }
@@ -2146,6 +2169,18 @@
       };
     }
 
+    // タスクの時刻表示テキストを生成（「午前」8:30〜11:30、「午後」13:00〜17:00は範囲表示）
+    function formatTaskTimeDisplay(t) {
+      if (!t || !t.time) return '';
+      if (t.time === '08:30' && t.endTime === '11:30') {
+        return '8:30〜11:30';
+      }
+      if (t.time === '13:00' && t.endTime === '17:00') {
+        return '13:00〜17:00';
+      }
+      return t.time;
+    }
+
     function renderTasks(tasks) {
       latestTasksList = tasks || [];
       currentTasksMap = {};
@@ -2156,6 +2191,27 @@
       const activeTasks = latestTasksList.filter(t => !t.isCompleted && !t.isDeleted);
       const completedTasks = latestTasksList.filter(t => t.isCompleted && !t.isDeleted);
       const deletedTasks = latestTasksList.filter(t => t.isDeleted);
+
+      // ソート設定に応じて同じ日付内のタスクを並び替え
+      activeTasks.sort((a, b) => {
+        const dateCmp = (a.dateInput || '').localeCompare(b.dateInput || '');
+        if (dateCmp !== 0) return dateCmp;
+
+        const aIsAllDay = !a.time;
+        const bIsAllDay = !b.time;
+        if (aIsAllDay !== bIsAllDay) {
+          if (taskSortOrder === 'allday_first') {
+            return aIsAllDay ? -1 : 1;
+          } else {
+            return aIsAllDay ? 1 : -1;
+          }
+        }
+        if (!aIsAllDay && !bIsAllDay) {
+          const timeCmp = a.time.localeCompare(b.time);
+          if (timeCmp !== 0) return timeCmp;
+        }
+        return (a.timestamp || 0) - (b.timestamp || 0);
+      });
 
       const countActiveEl = document.getElementById('countActive');
       const countCompletedEl = document.getElementById('countCompleted');
@@ -2201,6 +2257,7 @@
               ? `<div class="task-desc-preview">${escapeHtml(t.description)}</div>`
               : '';
             const urlBadges = buildUrlBadgesHtml(t.description);
+            const timeDisplay = formatTaskTimeDisplay(t);
 
             htmlActive += `
               <div class="task-item${itemOverdueClass}">
@@ -2210,7 +2267,7 @@
                   ${descPreview}
                   ${urlBadges}
                 </div>
-                ${t.time ? `<span class="task-meta" onclick="openEditModal('${t.id}')">${escapeHtml(t.time)}</span>` : ''}
+                ${timeDisplay ? `<span class="task-meta" onclick="openEditModal('${t.id}')">${escapeHtml(timeDisplay)}</span>` : ''}
                 <button class="postpone-btn" title="先送り" onclick="postponeTask('${t.id}', this)">翌</button>
                 <button class="delete-btn" title="削除済みへ移動" onclick="deleteTask('${t.id}', this)">${TRASH_ICON_SVG}</button>
               </div>
@@ -2230,7 +2287,8 @@
           htmlCompleted += '<div class="tab-hint">直近7日以内の完了済みタスクを表示しています</div>';
           const sortedCompleted = [...completedTasks].sort((a, b) => b.timestamp - a.timestamp);
           sortedCompleted.forEach(t => {
-            const metaText = t.time ? `${t.dateLabel} ${t.time}` : t.dateLabel;
+            const timeDisplay = formatTaskTimeDisplay(t);
+            const metaText = timeDisplay ? `${t.dateLabel} ${timeDisplay}` : t.dateLabel;
             const descPreview = t.description
               ? `<div class="task-desc-preview">${escapeHtml(t.description)}</div>`
               : '';
@@ -2272,7 +2330,8 @@
           htmlDeleted += '<div class="tab-hint">直近7日以内に削除した予定を表示しています（「復元」で未完了へ戻せます）</div>';
           const sortedDeleted = [...deletedTasks].sort((a, b) => b.timestamp - a.timestamp);
           sortedDeleted.forEach(t => {
-            const metaText = t.time ? `${t.dateLabel} ${t.time}` : t.dateLabel;
+            const timeDisplay = formatTaskTimeDisplay(t);
+            const metaText = timeDisplay ? `${t.dateLabel} ${timeDisplay}` : t.dateLabel;
             const descPreview = t.description
               ? `<div class="task-desc-preview">${escapeHtml(t.description)}</div>`
               : '';
