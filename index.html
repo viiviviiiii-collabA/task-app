@@ -142,14 +142,14 @@
       justify-content: center;
     }
     .day-cell:hover {
-      background: #282828;
+      filter: brightness(1.15);
     }
     .day-cell.today {
       border-color: #4fc3f7;
       background: rgba(79, 195, 247, 0.1);
     }
     .day-cell.week-start {
-      border-left: 2px solid #454545;
+      border-left-width: 2px;
     }
     .day-dow {
       font-size: 11px;
@@ -504,7 +504,6 @@
       padding-bottom: calc(12px + env(safe-area-inset-bottom));
       z-index: 120;
     }
-    /* 入力バー上のポップアップミニカレンダー */
     .input-mini-cal {
       max-width: 640px;
       margin: 0 auto 8px auto;
@@ -559,7 +558,6 @@
     .input-mini-cal .day-cell {
       padding: 4px 1px;
       border-radius: 7px;
-      background: #202020;
     }
     .input-mini-cal .day-dow {
       font-size: 10px;
@@ -600,7 +598,7 @@
       display: flex;
       gap: 10px;
     }
-    input[type="text"], input[type="url"], input[type="password"], input[type="date"], input[type="time"], textarea {
+    input[type="text"], input[type="url"], input[type="password"], input[type="date"], input[type="time"], select, textarea {
       padding: 12px 14px;
       font-size: 16px;
       background: #2a2a2a;
@@ -617,7 +615,7 @@
     input::placeholder, textarea::placeholder {
       color: #888888;
     }
-    input:focus, textarea:focus {
+    input:focus, select:focus, textarea:focus {
       border-color: #4fc3f7;
     }
     .add-btn {
@@ -692,8 +690,13 @@
     .modal-subtitle {
       font-size: 12px;
       color: #9aa0a6;
-      margin: 0 0 16px 0;
+      margin: 0 0 14px 0;
       line-height: 1.5;
+    }
+    .modal-section-divider {
+      border: none;
+      border-top: 1px solid #333333;
+      margin: 18px 0 16px 0;
     }
     .form-group {
       margin-bottom: 14px;
@@ -713,6 +716,99 @@
       min-height: 84px;
       line-height: 1.4;
     }
+    /* ミニカレンダー色分けルール設定UI */
+    .color-rule-add-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .color-rule-add-row input[type="text"] {
+      flex: 1;
+      padding: 10px 12px;
+      font-size: 14px;
+    }
+    .color-rule-add-row select {
+      padding: 10px 8px;
+      font-size: 13px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .rule-add-btn {
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: bold;
+      background: #2c2c2c;
+      color: #4fc3f7;
+      border: 1px solid #444444;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .rule-add-btn:hover {
+      background: #383838;
+    }
+    .color-rule-list {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .color-rule-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #252525;
+      border: 1px solid #343434;
+      border-radius: 8px;
+      padding: 7px 10px;
+      gap: 8px;
+    }
+    .color-rule-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .color-swatch {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      flex-shrink: 0;
+      border: 1px solid rgba(255,255,255,0.25);
+    }
+    .color-rule-keyword {
+      font-size: 13px;
+      font-weight: bold;
+      color: #f1f3f4;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .color-rule-label {
+      font-size: 11px;
+      color: #9aa0a6;
+      white-space: nowrap;
+    }
+    .rule-del-btn {
+      background: transparent;
+      border: none;
+      color: #ff8a80;
+      font-size: 11px;
+      font-weight: bold;
+      padding: 4px 6px;
+      border-radius: 5px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .rule-del-btn:hover {
+      background: rgba(255, 107, 107, 0.15);
+    }
+    .rule-empty-note {
+      font-size: 12px;
+      color: #757575;
+      margin-top: 6px;
+    }
+
     .date-row {
       display: flex;
       gap: 6px;
@@ -841,7 +937,7 @@
           <span id="holidayNote" class="holiday-note"></span>
           <button type="button" id="skipToggleBtn" class="skip-toggle-btn" title="「翌」ボタンで土日祝・休日をスキップして翌営業日へ送る設定" onclick="toggleSkipHolidays()">翌:営業日</button>
           <button type="button" id="syncBtn" class="icon-header-btn" title="今すぐ同期" onclick="reloadTasks(true)">↻</button>
-          <button type="button" id="settingsBtn" class="icon-header-btn" title="API接続設定" onclick="openSettingsModal()">⚙</button>
+          <button type="button" id="settingsBtn" class="icon-header-btn" title="設定" onclick="openSettingsModal()">⚙</button>
         </div>
       </div>
       <div id="weekScroll" class="week-scroll" onscroll="handleWeekScroll('top')"></div>
@@ -870,7 +966,6 @@
 
   <!-- 下部固定：入力時ミニカレンダー＋休日警告＋入力バー -->
   <div id="inputBarWrapper" class="input-bar-wrapper">
-    <!-- 入力フォーカス時に表示されるミニカレンダー -->
     <div id="inputMiniCal" class="input-mini-cal">
       <div class="input-mini-cal-top">
         <div class="input-mini-cal-left">
@@ -892,11 +987,12 @@
     </div>
   </div>
 
-  <!-- 初回・変更用 API接続設定モーダル -->
+  <!-- 設定モーダル（API接続設定 ＋ ミニカレンダー色分けルール） -->
   <div id="settingsModal" class="modal-overlay" onclick="closeSettingsOnBg(event)">
     <div class="modal-box">
-      <h3 class="modal-title">API接続設定</h3>
-      <p class="modal-subtitle">ご自身のGoogle Apps Script（GAS）のウェブアプリURLと合言葉を入力してください。入力した値はこの端末のブラウザ内にのみ保存されます。</p>
+      <h3 class="modal-title">設定</h3>
+      <p class="modal-subtitle">設定内容はこの端末のブラウザ内にのみ保存されます。</p>
+
       <div class="form-group">
         <label for="settingGasUrl">GAS ウェブアプリ URL</label>
         <input type="url" id="settingGasUrl" placeholder="https://script.google.com/macros/s/...../exec" autocomplete="off">
@@ -905,8 +1001,31 @@
         <label for="settingSecretToken">合言葉（SECRET_TOKEN）</label>
         <input type="text" id="settingSecretToken" placeholder="Code.gs に設定した合言葉を入力" autocomplete="off">
       </div>
+
+      <hr class="modal-section-divider">
+
+      <div class="form-group">
+        <label>ミニカレンダー色分けルール（特定の予定がある日のセル色）</label>
+        <p class="modal-subtitle" style="margin-bottom: 8px;">指定したキーワードを含む予定がある日のミニカレンダーセルを指定色に変更します（上から順に優先）。</p>
+        <div class="color-rule-add-row">
+          <input type="text" id="newRuleKeyword" placeholder="例: 夜勤, 出張, 病院" onkeydown="if(event.key==='Enter'){event.preventDefault();addCalColorRule();}">
+          <select id="newRuleColor">
+            <option value="green">緑</option>
+            <option value="purple">紫</option>
+            <option value="orange">橙</option>
+            <option value="yellow">黄</option>
+            <option value="pink">ピンク</option>
+            <option value="cyan">水色</option>
+            <option value="blue">青</option>
+            <option value="red">赤</option>
+          </select>
+          <button type="button" class="rule-add-btn" onclick="addCalColorRule()">追加</button>
+        </div>
+        <div id="colorRuleList" class="color-rule-list"></div>
+      </div>
+
       <div class="modal-actions-between">
-        <button type="button" class="btn-danger-outline" onclick="clearApiSettings()">設定を消去</button>
+        <button type="button" class="btn-danger-outline" onclick="clearApiSettings()">API設定を消去</button>
         <div style="display: flex; gap: 8px;">
           <button type="button" id="cancelSettingsBtn" class="btn-cancel" onclick="closeSettingsModal()">閉じる</button>
           <button type="button" class="btn-save" onclick="saveApiSettings()">保存して接続</button>
@@ -954,14 +1073,29 @@
 
   <script>
     // localStorage 保存キー
-    const STORAGE_KEY_URL   = 'task_pwa_gas_api_url';
-    const STORAGE_KEY_TOKEN = 'task_pwa_secret_token';
+    const STORAGE_KEY_URL         = 'task_pwa_gas_api_url';
+    const STORAGE_KEY_TOKEN       = 'task_pwa_secret_token';
+    const STORAGE_KEY_COLOR_RULES = 'task_pwa_cal_color_rules';
+
+    // ミニカレンダー用カラーパレット定義
+    const CAL_COLOR_PRESETS = {
+      green:  { label: '緑',     bg: 'rgba(76, 175, 80, 0.24)',  border: '#66bb6a', swatch: '#66bb6a' },
+      purple: { label: '紫',     bg: 'rgba(171, 71, 188, 0.26)', border: '#ba68c8', swatch: '#ba68c8' },
+      orange: { label: '橙',     bg: 'rgba(255, 152, 0, 0.24)',  border: '#ffa726', swatch: '#ffa726' },
+      yellow: { label: '黄',     bg: 'rgba(253, 216, 53, 0.22)', border: '#fdd835', swatch: '#fdd835' },
+      pink:   { label: 'ピンク', bg: 'rgba(236, 64, 122, 0.25)', border: '#f06292', swatch: '#f06292' },
+      cyan:   { label: '水色',   bg: 'rgba(38, 198, 218, 0.24)', border: '#26c6da', swatch: '#26c6da' },
+      blue:   { label: '青',     bg: 'rgba(30, 136, 229, 0.28)', border: '#42a5f5', swatch: '#42a5f5' },
+      red:    { label: '赤',     bg: 'rgba(239, 83, 80, 0.25)',  border: '#ef5350', swatch: '#ef5350' }
+    };
 
     const TAB_ORDER = ['active', 'completed', 'deleted'];
     let currentTab = 'active';
     let latestTasksList = [];
     let currentTasksMap = {};
     let currentHolidaysMap = {};
+    let currentCalEventsMap = {};
+    let calColorRules = loadCalColorRules();
     let weekDatesList = [];
     let lastSyncTime = 0;
 
@@ -973,6 +1107,20 @@
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(err => console.error('SW登録失敗:', err));
       });
+    }
+
+    function loadCalColorRules() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_COLOR_RULES);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveCalColorRules() {
+      localStorage.setItem(STORAGE_KEY_COLOR_RULES, JSON.stringify(calColorRules));
     }
 
     function getApiConfig() {
@@ -989,7 +1137,7 @@
 
     window.onload = () => {
       updateSkipToggleUI();
-      renderWeekCalendar({});
+      renderWeekCalendar(currentHolidaysMap, currentCalEventsMap);
 
       if (!hasApiConfig()) {
         showUnconfiguredMessage();
@@ -1014,7 +1162,6 @@
       }
     });
 
-    // 入力バー領域外（リスト領域など）をタップしたらミニカレンダーを閉じ、入力欄のフォーカスも解除する
     document.addEventListener('pointerdown', (e) => {
       const wrapper = document.getElementById('inputBarWrapper');
       const miniCal = document.getElementById('inputMiniCal');
@@ -1057,11 +1204,62 @@
       }
     }
 
+    function renderColorRulesList() {
+      const container = document.getElementById('colorRuleList');
+      if (!container) return;
+
+      if (calColorRules.length === 0) {
+        container.innerHTML = '<div class="rule-empty-note">現在登録されている色分けルールはありません</div>';
+        return;
+      }
+
+      container.innerHTML = calColorRules.map((rule, idx) => {
+        const preset = CAL_COLOR_PRESETS[rule.colorKey] || CAL_COLOR_PRESETS.green;
+        return `
+          <div class="color-rule-item">
+            <div class="color-rule-info">
+              <span class="color-swatch" style="background: ${preset.swatch};"></span>
+              <span class="color-rule-keyword">${escapeHtml(rule.keyword)}</span>
+              <span class="color-rule-label">（${escapeHtml(preset.label)}）</span>
+            </div>
+            <button type="button" class="rule-del-btn" onclick="removeCalColorRule(${idx})">削除</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function addCalColorRule() {
+      const kwInput = document.getElementById('newRuleKeyword');
+      const colorSelect = document.getElementById('newRuleColor');
+      if (!kwInput || !colorSelect) return;
+
+      const keyword = kwInput.value.trim();
+      const colorKey = colorSelect.value;
+      if (!keyword) {
+        alert('キーワードを入力してください');
+        return;
+      }
+
+      calColorRules.push({ keyword: keyword, colorKey: colorKey });
+      saveCalColorRules();
+      kwInput.value = '';
+      renderColorRulesList();
+      renderWeekCalendar(currentHolidaysMap, currentCalEventsMap);
+    }
+
+    function removeCalColorRule(index) {
+      calColorRules.splice(index, 1);
+      saveCalColorRules();
+      renderColorRulesList();
+      renderWeekCalendar(currentHolidaysMap, currentCalEventsMap);
+    }
+
     function openSettingsModal() {
       closeInputMiniCal();
       const cfg = getApiConfig();
       document.getElementById('settingGasUrl').value = cfg.url;
       document.getElementById('settingSecretToken').value = cfg.token;
+      renderColorRulesList();
       document.getElementById('settingsModal').classList.add('open');
     }
 
@@ -1200,8 +1398,16 @@
       lastSyncTime = Date.now();
       return {
         tasks: json.tasks || [],
-        holidays: json.holidays || {}
+        holidays: json.holidays || {},
+        calendarEvents: json.calendarEvents || {}
       };
+    }
+
+    function applyApiResponseData(data) {
+      currentHolidaysMap = data.holidays;
+      currentCalEventsMap = data.calendarEvents;
+      renderWeekCalendar(data.holidays, data.calendarEvents);
+      renderTasks(data.tasks);
     }
 
     async function reloadTasks(isSilent) {
@@ -1213,9 +1419,7 @@
       if (syncBtn) syncBtn.classList.add('spinning');
       try {
         const data = await callGasApi({ action: 'get' });
-        currentHolidaysMap = data.holidays;
-        renderWeekCalendar(data.holidays);
-        renderTasks(data.tasks);
+        applyApiResponseData(data);
         checkInputHolidayWarning();
       } catch (err) {
         if (!isSilent) {
@@ -1245,9 +1449,7 @@
 
       try {
         const data = await callGasApi({ action: 'add', text: val });
-        currentHolidaysMap = data.holidays;
-        renderWeekCalendar(data.holidays);
-        renderTasks(data.tasks);
+        applyApiResponseData(data);
         if (currentTab !== 'active') {
           switchTab('active');
         }
@@ -1265,9 +1467,7 @@
       const action = el.checked ? 'complete' : 'uncomplete';
       try {
         const data = await callGasApi({ action: action, id: id });
-        currentHolidaysMap = data.holidays;
-        renderWeekCalendar(data.holidays);
-        renderTasks(data.tasks);
+        applyApiResponseData(data);
       } catch (err) {
         handleError(err);
       }
@@ -1282,9 +1482,7 @@
           days: 1,
           skipHolidays: skipHolidaysOnPostpone
         });
-        currentHolidaysMap = data.holidays;
-        renderWeekCalendar(data.holidays);
-        renderTasks(data.tasks);
+        applyApiResponseData(data);
       } catch (err) {
         handleError(err);
       }
@@ -1300,9 +1498,7 @@
       }
       try {
         const data = await callGasApi({ action: 'moveOverdueToday' });
-        currentHolidaysMap = data.holidays;
-        renderWeekCalendar(data.holidays);
-        renderTasks(data.tasks);
+        applyApiResponseData(data);
       } catch (err) {
         handleError(err);
         if (btnEl) {
@@ -1316,9 +1512,7 @@
       el.closest('.task-item').style.opacity = '0.35';
       try {
         const data = await callGasApi({ action: 'delete', id: id });
-        currentHolidaysMap = data.holidays;
-        renderWeekCalendar(data.holidays);
-        renderTasks(data.tasks);
+        applyApiResponseData(data);
       } catch (err) {
         handleError(err);
       }
@@ -1328,9 +1522,7 @@
       el.closest('.task-item').style.opacity = '0.35';
       try {
         const data = await callGasApi({ action: 'restore', id: id });
-        currentHolidaysMap = data.holidays;
-        renderWeekCalendar(data.holidays);
-        renderTasks(data.tasks);
+        applyApiResponseData(data);
       } catch (err) {
         handleError(err);
       }
@@ -1343,9 +1535,7 @@
       el.closest('.task-item').style.opacity = '0.35';
       try {
         const data = await callGasApi({ action: 'permanentDelete', id: id });
-        currentHolidaysMap = data.holidays;
-        renderWeekCalendar(data.holidays);
-        renderTasks(data.tasks);
+        applyApiResponseData(data);
       } catch (err) {
         handleError(err);
       }
@@ -1361,9 +1551,7 @@
       }
       try {
         const data = await callGasApi({ action: 'emptyTrash' });
-        currentHolidaysMap = data.holidays;
-        renderWeekCalendar(data.holidays);
-        renderTasks(data.tasks);
+        applyApiResponseData(data);
       } catch (err) {
         handleError(err);
         if (btnEl) {
@@ -1476,8 +1664,30 @@
       }
     }
 
+    // 指定日の予定タイトル一覧から、設定された色分けルールに一致するスタイルを取得
+    function getMatchedDayColorRule(dateKey, calEventsMap) {
+      if (!calColorRules || calColorRules.length === 0) return null;
+      const titles = (calEventsMap && calEventsMap[dateKey]) ? calEventsMap[dateKey] : [];
+      if (titles.length === 0) return null;
+
+      for (let r = 0; r < calColorRules.length; r++) {
+        const rule = calColorRules[r];
+        if (!rule || !rule.keyword) continue;
+        const matchedTitle = titles.find(t => t.includes(rule.keyword));
+        if (matchedTitle) {
+          const preset = CAL_COLOR_PRESETS[rule.colorKey] || CAL_COLOR_PRESETS.green;
+          return {
+            bg: preset.bg,
+            border: preset.border,
+            matchedTitle: matchedTitle
+          };
+        }
+      }
+      return null;
+    }
+
     // 上部ミニカレンダーと入力バー上のミニカレンダーの両方を描画
-    function renderWeekCalendar(holidays) {
+    function renderWeekCalendar(holidays, calEventsMap) {
       const topScroll = document.getElementById('weekScroll');
       const inputScroll = document.getElementById('inputWeekScroll');
       if (!topScroll && !inputScroll) return;
@@ -1504,13 +1714,15 @@
 
         const dow = d.getDay();
         const holidayName = holidays ? holidays[dateKey] : '';
+        const matchedRule = getMatchedDayColorRule(dateKey, calEventsMap);
         const offsetText = `+${i}日`;
 
         weekDatesList.push({
           index: i,
           yyyy: yyyy,
           shortDate: shortDate,
-          holidayName: holidayName || ''
+          holidayName: holidayName || '',
+          matchedTitle: matchedRule ? matchedRule.matchedTitle : ''
         });
 
         const classes = ['day-cell'];
@@ -1520,12 +1732,22 @@
         if (dow === 0) classes.push('sun');
         if (holidayName) classes.push('holiday');
 
-        const titleAttr = holidayName
-          ? `${shortDate} (${weekdays[dow]}) [${offsetText}] ${holidayName}`
+        let inlineStyle = '';
+        if (matchedRule) {
+          inlineStyle = `background-color: ${matchedRule.bg}; border-color: ${matchedRule.border};`;
+        }
+
+        const noteParts = [];
+        if (holidayName) noteParts.push(holidayName);
+        if (matchedRule) noteParts.push(matchedRule.matchedTitle);
+        const noteText = noteParts.join(' / ');
+
+        const titleAttr = noteText
+          ? `${shortDate} (${weekdays[dow]}) [${offsetText}] ${noteText}`
           : `${shortDate} (${weekdays[dow]}) [${offsetText}]`;
 
         html += `
-          <div class="${classes.join(' ')}" title="${escapeHtml(titleAttr)}" onclick="selectCalendarDate('${shortDate}', '${escapeJsString(holidayName || '')}')">
+          <div class="${classes.join(' ')}" style="${inlineStyle}" title="${escapeHtml(titleAttr)}" onclick="selectCalendarDate('${shortDate}', '${escapeJsString(noteText)}')">
             <span class="day-dow">${weekdays[dow]}</span>
             <span class="day-num">${d.getDate()}</span>
             <span class="day-offset">${offsetText}</span>
@@ -1594,22 +1816,26 @@
         else weekTag.textContent = '翌々週';
       }
       if (holidayNote) {
-        const visibleHolidays = [];
+        const visibleNotes = [];
         for (let k = startIndex; k <= endIndex; k++) {
-          if (weekDatesList[k] && weekDatesList[k].holidayName) {
-            visibleHolidays.push(`${weekDatesList[k].shortDate} ${weekDatesList[k].holidayName}`);
+          const item = weekDatesList[k];
+          if (!item) continue;
+          if (item.holidayName) {
+            visibleNotes.push(`${item.shortDate} ${item.holidayName}`);
+          } else if (item.matchedTitle) {
+            visibleNotes.push(`${item.shortDate} ${item.matchedTitle}`);
           }
         }
-        holidayNote.textContent = visibleHolidays.join(' / ');
+        holidayNote.textContent = visibleNotes.join(' / ');
       }
     }
 
-    function selectCalendarDate(shortDate, holidayName) {
+    function selectCalendarDate(shortDate, noteText) {
       const holidayNote = document.getElementById('holidayNote');
       const inputHolidayNote = document.getElementById('inputCalHolidayNote');
-      if (holidayName) {
-        if (holidayNote) holidayNote.textContent = `${shortDate}：${holidayName}`;
-        if (inputHolidayNote) inputHolidayNote.textContent = `${shortDate}：${holidayName}`;
+      if (noteText) {
+        if (holidayNote) holidayNote.textContent = `${shortDate}：${noteText}`;
+        if (inputHolidayNote) inputHolidayNote.textContent = `${shortDate}：${noteText}`;
       }
       const input = document.getElementById('taskInput');
       if (input) {
@@ -1749,9 +1975,7 @@
           description: description
         });
         closeEditModal();
-        currentHolidaysMap = data.holidays;
-        renderWeekCalendar(data.holidays);
-        renderTasks(data.tasks);
+        applyApiResponseData(data);
       } catch (err) {
         handleError(err);
       } finally {
