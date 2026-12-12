@@ -111,10 +111,6 @@
       color: #4fc3f7;
       border-color: #4fc3f7;
     }
-    .icon-header-btn.spinning {
-      color: #4fc3f7;
-      opacity: 0.7;
-    }
     /* カレンダー横スクロールコンテナ */
     .week-scroll {
       display: flex;
@@ -972,7 +968,6 @@
         <div class="header-right">
           <span id="holidayNote" class="holiday-note"></span>
           <button type="button" id="skipToggleBtn" class="skip-toggle-btn" title="「翌」ボタンで土日祝・休日をスキップして翌営業日へ送る設定" onclick="toggleSkipHolidays()">翌:営業日</button>
-          <button type="button" id="syncBtn" class="icon-header-btn" title="今すぐ同期" onclick="reloadTasks(true)">↻</button>
           <button type="button" id="settingsBtn" class="icon-header-btn" title="設定" onclick="openSettingsModal()">⚙</button>
         </div>
       </div>
@@ -1413,11 +1408,17 @@
       showUnconfiguredMessage();
     }
 
+    // タブ切り替え時にページ最上部へスクロール
+    function scrollPageToTop() {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
     function switchTab(tabName) {
       const idx = TAB_ORDER.indexOf(tabName);
       if (idx === -1) return;
       currentTab = tabName;
       updateTabButtonActive(tabName);
+      scrollPageToTop();
 
       const container = document.getElementById('tabSwipeContainer');
       if (container) {
@@ -1445,6 +1446,7 @@
             if (detectedTab && detectedTab !== currentTab) {
               currentTab = detectedTab;
               updateTabButtonActive(detectedTab);
+              scrollPageToTop();
             }
           }
           tabScrollTicking = false;
@@ -1524,8 +1526,6 @@
         if (!isSilent) openSettingsModal();
         return;
       }
-      const syncBtn = document.getElementById('syncBtn');
-      if (syncBtn) syncBtn.classList.add('spinning');
       try {
         const data = await callGasApi({ action: 'get' });
         applyApiResponseData(data);
@@ -1534,8 +1534,6 @@
         if (!isSilent) {
           handleError(err);
         }
-      } finally {
-        if (syncBtn) syncBtn.classList.remove('spinning');
       }
     }
 
