@@ -694,6 +694,88 @@
       min-height: 84px;
       line-height: 1.4;
     }
+    /* 日付詳細モーダル内の予定リスト表示 */
+    .day-detail-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .day-detail-date {
+      font-size: 17px;
+      font-weight: bold;
+      color: #f1f3f4;
+    }
+    .day-detail-date.sat { color: #4fc3f7; }
+    .day-detail-date.sun,
+    .day-detail-date.holiday { color: #ff6b6b; }
+    .day-detail-offset {
+      font-size: 12px;
+      font-weight: bold;
+      color: #8ab4f8;
+      background: #282c34;
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+    .day-detail-section-title {
+      font-size: 11px;
+      font-weight: bold;
+      color: #9aa0a6;
+      margin: 12px 0 6px 0;
+    }
+    .day-detail-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .day-detail-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #252525;
+      border: 1px solid #343434;
+      border-radius: 9px;
+      padding: 9px 12px;
+    }
+    .day-detail-item.holiday-item {
+      background: rgba(255, 107, 107, 0.12);
+      border-color: rgba(255, 107, 107, 0.35);
+    }
+    .day-detail-item-left {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+    .day-detail-title {
+      font-size: 14px;
+      font-weight: bold;
+      color: #f1f3f4;
+      word-break: break-all;
+    }
+    .day-detail-item.holiday-item .day-detail-title {
+      color: #ff8a80;
+    }
+    .day-detail-source {
+      font-size: 11px;
+      color: #8ab4f8;
+      font-weight: bold;
+    }
+    .day-detail-time {
+      font-size: 12px;
+      font-weight: bold;
+      color: #9aa0a6;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .day-detail-empty {
+      text-align: center;
+      color: #9aa0a6;
+      font-size: 13px;
+      padding: 20px 0;
+    }
+
     /* ミニカレンダー色分けルール設定UI */
     .color-rule-form-stack {
       display: flex;
@@ -988,6 +1070,20 @@
     </div>
   </div>
 
+  <!-- 上部ミニカレンダー日付タップ時の「その日のカレンダー予定」詳細モーダル -->
+  <div id="dayEventsModal" class="modal-overlay" onclick="closeDayEventsOnBg(event)">
+    <div class="modal-box">
+      <div class="day-detail-header">
+        <span id="dayDetailTitle" class="day-detail-date"></span>
+        <span id="dayDetailOffset" class="day-detail-offset"></span>
+      </div>
+      <div id="dayDetailBody"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn-cancel" onclick="closeDayEventsModal()">閉じる</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 設定モーダル（API接続設定 ＋ ソート設定 ＋ ミニカレンダー色分けルール） -->
   <div id="settingsModal" class="modal-overlay" onclick="closeSettingsOnBg(event)">
     <div class="modal-box">
@@ -1133,6 +1229,17 @@
       });
     }
 
+    // 文字列または { title, time, isAllDay } オブジェクトからタイトルを取り出すヘルパー
+    function getEvEntryTitle(entry) {
+      if (!entry) return '';
+      return (typeof entry === 'string') ? entry : (entry.title || '');
+    }
+
+    function getEvEntryTime(entry) {
+      if (!entry || typeof entry === 'string') return '';
+      return entry.time || '';
+    }
+
     function loadCalColorRules() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY_COLOR_RULES);
@@ -1237,7 +1344,6 @@
       renderTasks(latestTasksList);
     }
 
-    // 対象カレンダー選択プルダウンを構築
     function populateCalendarTargetSelect() {
       const select = document.getElementById('newRuleTarget');
       if (!select) return;
@@ -1398,6 +1504,111 @@
       currentTasksMap = {};
       renderTasks([]);
       showUnconfiguredMessage();
+    }
+
+    // 上部ミニカレンダーの日付タップ時に、その日の「直接カレンダー予定・他のカレンダー予定・祝日」を表示するモーダルを開く
+    function openDayEventsModal(dayIndex) {
+      closeInputMiniCal();
+      const item = weekDatesList[dayIndex];
+      if (!item) return;
+
+      const titleEl = document.getElementById('dayDetailTitle');
+      const offsetEl = document.getElementById('dayDetailOffset');
+      const bodyEl = document.getElementById('dayDetailBody');
+      if (!titleEl || !offsetEl || !bodyEl) return;
+
+      titleEl.textContent = `${item.yyyy}年 ${item.shortDate} (${item.dowLabel})`;
+      titleEl.className = 'day-detail-date';
+      if (item.holidayName || item.dow === 0) {
+        titleEl.classList.add('holiday');
+      } else if (item.dow === 6) {
+        titleEl.classList.add('sat');
+      }
+      offsetEl.textContent = item.index === 0 ? '今日' : `+${item.index}日`;
+
+      let html = '';
+
+      // 1. 祝日・休日情報
+      if (item.holidayName) {
+        html += `
+          <div class="day-detail-section-title">祝日・休日</div>
+          <div class="day-detail-list">
+            <div class="day-detail-item holiday-item">
+              <div class="day-detail-item-left">
+                <div class="day-detail-title">${escapeHtml(item.holidayName)}</div>
+              </div>
+              <span class="day-detail-time">終日</span>
+            </div>
+          </div>
+        `;
+      }
+
+      // 2. 直接カレンダーに入れた予定 & 他のカレンダーの予定を収集
+      const directList = (currentDirectCalEventsMap && currentDirectCalEventsMap[item.dateKey]) || [];
+      const subCalItems = [];
+
+      (currentCalendarsList || []).forEach(cal => {
+        if (cal.isPrimary) return;
+        const evs = (currentEventsByCalendar && currentEventsByCalendar[cal.id] && currentEventsByCalendar[cal.id][item.dateKey]) || [];
+        evs.forEach(ev => {
+          subCalItems.push({
+            calName: cal.name,
+            title: getEvEntryTitle(ev),
+            time: getEvEntryTime(ev)
+          });
+        });
+      });
+
+      const hasAnyEvents = directList.length > 0 || subCalItems.length > 0;
+
+      if (hasAnyEvents) {
+        html += `<div class="day-detail-section-title">カレンダーの予定（直接記入・他のカレンダー）</div>`;
+        html += `<div class="day-detail-list">`;
+
+        directList.forEach(ev => {
+          const evTitle = getEvEntryTitle(ev);
+          const evTime = getEvEntryTime(ev) || '終日';
+          html += `
+            <div class="day-detail-item">
+              <div class="day-detail-item-left">
+                <div class="day-detail-title">${escapeHtml(evTitle)}</div>
+                <div class="day-detail-source">📅 マイカレンダー（直接記入）</div>
+              </div>
+              <span class="day-detail-time">${escapeHtml(evTime)}</span>
+            </div>
+          `;
+        });
+
+        subCalItems.forEach(sub => {
+          const evTime = sub.time || '終日';
+          html += `
+            <div class="day-detail-item">
+              <div class="day-detail-item-left">
+                <div class="day-detail-title">${escapeHtml(sub.title)}</div>
+                <div class="day-detail-source">📅 ${escapeHtml(sub.calName)}</div>
+              </div>
+              <span class="day-detail-time">${escapeHtml(evTime)}</span>
+            </div>
+          `;
+        });
+
+        html += `</div>`;
+      } else if (!item.holidayName) {
+        html += `<div class="day-detail-empty">直接記入・他のカレンダーの予定はありません</div>`;
+      }
+
+      bodyEl.innerHTML = html;
+      document.getElementById('dayEventsModal').classList.add('open');
+    }
+
+    function closeDayEventsModal() {
+      document.getElementById('dayEventsModal').classList.remove('open');
+    }
+
+    function closeDayEventsOnBg(e) {
+      if (e.target.id === 'dayEventsModal') {
+        closeDayEventsModal();
+      }
     }
 
     // タブ切り替え時に一気にページ最上部へ戻す（即時スクロール）
@@ -1765,7 +1976,7 @@
       }
     }
 
-    // 指定日の予定タイトル一覧から、設定された色分けルールに一致するスタイル（背景・枠・文字色）を取得
+    // 指定日の予定一覧から、設定された色分けルールに一致するスタイルを取得
     function getMatchedDayColorRule(dateKey) {
       if (!calColorRules || calColorRules.length === 0) return null;
 
@@ -1774,34 +1985,34 @@
         if (!rule || !rule.keyword) continue;
 
         const target = rule.target || rule.scope || 'direct';
-        let titles = [];
+        let entries = [];
 
         if (target === 'direct') {
-          titles = (currentDirectCalEventsMap && currentDirectCalEventsMap[dateKey]) || [];
+          entries = (currentDirectCalEventsMap && currentDirectCalEventsMap[dateKey]) || [];
         } else if (target === 'all_primary' || target === 'all') {
-          titles = (currentCalEventsMap && currentCalEventsMap[dateKey]) || [];
+          entries = (currentCalEventsMap && currentCalEventsMap[dateKey]) || [];
         } else if (target === 'every_calendar') {
           Object.keys(currentEventsByCalendar || {}).forEach(cId => {
             const arr = currentEventsByCalendar[cId][dateKey];
             if (arr && arr.length > 0) {
-              titles = titles.concat(arr);
+              entries = entries.concat(arr);
             }
           });
         } else if (target.startsWith('cal:')) {
           const cId = target.slice(4);
-          titles = (currentEventsByCalendar && currentEventsByCalendar[cId] && currentEventsByCalendar[cId][dateKey]) || [];
+          entries = (currentEventsByCalendar && currentEventsByCalendar[cId] && currentEventsByCalendar[cId][dateKey]) || [];
         }
 
-        if (titles.length === 0) continue;
+        if (entries.length === 0) continue;
 
-        const matchedTitle = titles.find(t => t.includes(rule.keyword));
-        if (matchedTitle) {
+        const matchedEntry = entries.find(ev => getEvEntryTitle(ev).includes(rule.keyword));
+        if (matchedEntry) {
           const preset = CAL_COLOR_PRESETS[rule.colorKey] || CAL_COLOR_PRESETS.green;
           return {
             bg: preset.bg,
             border: preset.border,
             textColor: preset.text || preset.border,
-            matchedTitle: matchedTitle
+            matchedTitle: getEvEntryTitle(matchedEntry)
           };
         }
       }
@@ -1816,7 +2027,7 @@
       ).join('<span class="note-sep"> , </span>');
     }
 
-    // 上部ミニカレンダーと入力バー上のミニカレンダーの両方を描画
+    // 上部ミニカレンダー（タップで予定詳細モーダル）と下部入力時ミニカレンダー（タップで日付入力）を描画
     function renderWeekCalendar() {
       const topScroll = document.getElementById('weekScroll');
       const inputScroll = document.getElementById('inputWeekScroll');
@@ -1829,7 +2040,8 @@
       const now = new Date();
       const baseDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
-      let html = '';
+      let topHtml = '';
+      let inputHtml = '';
       weekDatesList = [];
 
       for (let i = 0; i < 21; i++) {
@@ -1843,6 +2055,7 @@
         const shortDate = `${d.getMonth() + 1}/${d.getDate()}`;
 
         const dow = d.getDay();
+        const dowLabel = weekdays[dow];
         const holidayName = currentHolidaysMap ? currentHolidaysMap[dateKey] : '';
         const matchedRule = getMatchedDayColorRule(dateKey);
         const offsetText = `+${i}日`;
@@ -1850,7 +2063,10 @@
         weekDatesList.push({
           index: i,
           yyyy: yyyy,
+          dateKey: dateKey,
           shortDate: shortDate,
+          dow: dow,
+          dowLabel: dowLabel,
           holidayName: holidayName || '',
           matchedTitle: matchedRule ? matchedRule.matchedTitle : '',
           matchedTextColor: matchedRule ? matchedRule.textColor : ''
@@ -1874,25 +2090,37 @@
         const noteText = noteParts.join(' , ');
 
         const titleAttr = noteText
-          ? `${shortDate} (${weekdays[dow]}) [${offsetText}] ${noteText}`
-          : `${shortDate} (${weekdays[dow]}) [${offsetText}]`;
+          ? `${shortDate} (${dowLabel}) [${offsetText}] ${noteText}`
+          : `${shortDate} (${dowLabel}) [${offsetText}]`;
 
-        html += `
-          <div class="${classes.join(' ')}" style="${inlineStyle}" title="${escapeHtml(titleAttr)}" onclick="selectCalendarDate(${i}, '${shortDate}')">
-            <span class="day-dow">${weekdays[dow]}</span>
-            <span class="day-num">${d.getDate()}</span>
-            <span class="day-offset">${offsetText}</span>
+        const innerCellHtml = `
+          <span class="day-dow">${dowLabel}</span>
+          <span class="day-num">${d.getDate()}</span>
+          <span class="day-offset">${offsetText}</span>
+        `;
+
+        // 上部ミニカレンダー：タップでその日の直接記入・他カレンダー予定モーダルを表示
+        topHtml += `
+          <div class="${classes.join(' ')}" style="${inlineStyle}" title="${escapeHtml(titleAttr)}" onclick="openDayEventsModal(${i})">
+            ${innerCellHtml}
+          </div>
+        `;
+
+        // 入力時ミニカレンダー：タップで入力バーに日付を挿入
+        inputHtml += `
+          <div class="${classes.join(' ')}" style="${inlineStyle}" title="${escapeHtml(titleAttr)}" onclick="selectInputCalendarDate(${i}, '${shortDate}')">
+            ${innerCellHtml}
           </div>
         `;
       }
 
       if (topScroll) {
-        topScroll.innerHTML = html;
+        topScroll.innerHTML = topHtml;
         topScroll.scrollLeft = prevTopLeft;
         updateWeekHeaderByScroll('top');
       }
       if (inputScroll) {
-        inputScroll.innerHTML = html;
+        inputScroll.innerHTML = inputHtml;
         inputScroll.scrollLeft = prevInputLeft;
         updateWeekHeaderByScroll('input');
       }
@@ -1954,8 +2182,8 @@
       }
     }
 
-    function selectCalendarDate(dayIndex, shortDate) {
-      const holidayNote = document.getElementById('holidayNote');
+    // 下部入力時ミニカレンダーの日付タップ処理（入力バーへ日付を挿入）
+    function selectInputCalendarDate(dayIndex, shortDate) {
       const inputHolidayNote = document.getElementById('inputCalHolidayNote');
       const item = weekDatesList[dayIndex];
 
@@ -1973,10 +2201,8 @@
             color: item.matchedTextColor || HOLIDAY_TEXT_COLOR
           });
         }
-        if (segments.length > 0) {
-          const coloredHtml = buildColoredNoteHtml(segments);
-          if (holidayNote) holidayNote.innerHTML = coloredHtml;
-          if (inputHolidayNote) inputHolidayNote.innerHTML = coloredHtml;
+        if (segments.length > 0 && inputHolidayNote) {
+          inputHolidayNote.innerHTML = buildColoredNoteHtml(segments);
         }
       }
 
@@ -2169,7 +2395,6 @@
       };
     }
 
-    // タスクの時刻表示テキストを生成（「午前」8:30〜11:30、「午後」13:00〜17:00は範囲表示）
     function formatTaskTimeDisplay(t) {
       if (!t || !t.time) return '';
       if (t.time === '08:30' && t.endTime === '11:30') {
