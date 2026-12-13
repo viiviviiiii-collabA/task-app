@@ -646,7 +646,7 @@
       border-radius: 8px;
       cursor: pointer;
     }
-    /* モーダルダイアログ共通 */
+    /* モーダルダイアログ共通（重ね表示できるよう編集モーダルを上位z-indexに設定） */
     .modal-overlay {
       position: fixed;
       inset: 0;
@@ -656,6 +656,9 @@
       justify-content: center;
       padding: 16px;
       z-index: 1000;
+    }
+    #editModal {
+      z-index: 1100;
     }
     .modal-overlay.open {
       display: flex;
@@ -1275,6 +1278,7 @@
     let currentDirectCalEventsMap = {};
     let currentEventsByCalendar = {};
     let dayDetailEditableItems = [];
+    let currentDayDetailDateKey = '';
     let calColorRules = loadCalColorRules();
     let taskSortOrder = localStorage.getItem(STORAGE_KEY_SORT_ORDER) || 'timed_first';
     let weekDatesList = [];
@@ -1290,43 +1294,69 @@
       });
     }
 
-    // Androidの戻る操作（popstate）を横取りし、モーダルや入力カレンダーが開いていればアプリを落とさず閉じる
-    function pushHistoryOverlayState(overlayName) {
-      if (history.state && history.state.overlay === overlayName) return;
-      history.pushState({ overlay: overlayName }, '');
+    // =========================================================================
+    // Android「戻る」操作対応の階層スタック管理（1段階ずつ前のモーダルに戻る）
+    // =========================================================================
+    let modalStack = [];
+
+    function pushOverlayLayer(layerName) {
+      const idx = modalStack.indexOf(layerName);
+      if (idx !== -1) {
+        modalStack.splice(idx, 1);
+      }
+      modalStack.push(layerName);
+      history.pushState({ stackDepth: modalStack.length, layer: layerName }, '');
     }
 
-    function popHistoryOverlayStateIfMatches(overlayName) {
-      if (history.state && history.state.overlay === overlayName) {
-        history.back();
-      }
-    }
-
-    window.addEventListener('popstate', () => {
-      // 開いているモーダル・ミニカレンダーを優先順に閉じる（履歴はすでにpop済みなのでDOM操作のみ）
-      const editModal = document.getElementById('editModal');
-      if (editModal && editModal.classList.contains('open')) {
-        editModal.classList.remove('open');
-        return;
-      }
-      const dayEventsModal = document.getElementById('dayEventsModal');
-      if (dayEventsModal && dayEventsModal.classList.contains('open')) {
-        dayEventsModal.classList.remove('open');
-        return;
-      }
-      const settingsModal = document.getElementById('settingsModal');
-      if (settingsModal && settingsModal.classList.contains('open')) {
-        settingsModal.classList.remove('open');
-        return;
-      }
-      const miniCal = document.getElementById('inputMiniCal');
-      if (miniCal && miniCal.classList.contains('open')) {
-        miniCal.classList.remove('open');
+    function hideOverlayDomOnly(layerName) {
+      if (layerName === 'editModal') {
+        const el = document.getElementById('editModal');
+        if (el) el.classList.remove('open');
+      } else if (layerName === 'dayEventsModal') {
+        const el = document.getElementById('dayEventsModal');
+        if (el) el.classList.remove('open');
+        currentDayDetailDateKey = '';
+      } else if (layerName === 'settingsModal') {
+        const el = document.getElementById('settingsModal');
+        if (el) el.classList.remove('open');
+      } else if (layerName === 'inputMiniCal') {
+        const el = document.getElementById('inputMiniCal');
+        if (el) el.classList.remove('open');
         const input = document.getElementById('taskInput');
         if (input && document.activeElement === input) {
           input.blur();
         }
+      }
+    }
+
+    // 画面内の「閉じる」「キャンセル」ボタンから閉じるとき用（history.backで履歴も1段戻す）
+    function requestCloseTopOverlay(layerName) {
+      const idx = modalStack.indexOf(layerName);
+      if (idx === -1) {
+        hideOverlayDomOnly(layerName);
         return;
+      }
+      if (history.state && history.state.layer === layerName) {
+        history.back();
+      } else {
+        modalStack.splice(idx, 1);
+        hideOverlayDomOnly(layerName);
+      }
+    }
+
+    // 他のモーダルを開く前に、裏に不要な入力ミニカレンダーだけ残っていればDOM上のみ掃除する
+    function clearInputMiniCalSilently() {
+      const idx = modalStack.indexOf('inputMiniCal');
+      if (idx !== -1) {
+        modalStack.splice(idx, 1);
+      }
+      hideOverlayDomOnly('inputMiniCal');
+    }
+
+    window.addEventListener('popstate', () => {
+      if (modalStack.length > 0) {
+        const topLayer = modalStack.pop();
+        hideOverlayDomOnly(topLayer);
       }
     });
 
@@ -1409,23 +1439,12 @@
       if (miniCal && !miniCal.classList.contains('open')) {
         miniCal.classList.add('open');
         updateWeekHeaderByScroll('input');
-        pushHistoryOverlayState('inputMiniCal');
+        pushOverlayLayer('inputMiniCal');
       }
     }
 
-    function closeInputMiniCal(skipHistoryBack) {
-      const miniCal = document.getElementById('inputMiniCal');
-      const wasOpen = miniCal && miniCal.classList.contains('open');
-      if (miniCal) {
-        miniCal.classList.remove('open');
-      }
-      const input = document.getElementById('taskInput');
-      if (input && document.activeElement === input) {
-        input.blur();
-      }
-      if (wasOpen && !skipHistoryBack) {
-        popHistoryOverlayStateIfMatches('inputMiniCal');
-      }
+    function closeInputMiniCal() {
+      requestCloseTopOverlay('inputMiniCal');
     }
 
     function showUnconfiguredMessage() {
@@ -1552,7 +1571,7 @@
     }
 
     function openSettingsModal() {
-      closeInputMiniCal(true);
+      clearInputMiniCalSilently();
       const cfg = getApiConfig();
       document.getElementById('settingGasUrl').value = cfg.url;
       document.getElementById('settingSecretToken').value = cfg.token;
@@ -1563,17 +1582,12 @@
       const modal = document.getElementById('settingsModal');
       if (!modal.classList.contains('open')) {
         modal.classList.add('open');
-        pushHistoryOverlayState('settingsModal');
+        pushOverlayLayer('settingsModal');
       }
     }
 
     function closeSettingsModal() {
-      const modal = document.getElementById('settingsModal');
-      const wasOpen = modal.classList.contains('open');
-      modal.classList.remove('open');
-      if (wasOpen) {
-        popHistoryOverlayStateIfMatches('settingsModal');
-      }
+      requestCloseTopOverlay('settingsModal');
     }
 
     function closeSettingsOnBg(e) {
@@ -1620,10 +1634,8 @@
       showUnconfiguredMessage();
     }
 
-    function openDayEventsModalByDateKey(dateKey) {
-      if (!dateKey) return;
-      closeInputMiniCal(true);
-
+    // 日付予定詳細モーダルの中身を描画・更新するヘルパー
+    function renderDayEventsModalContent(dateKey) {
       const parts = dateKey.split('-');
       if (parts.length !== 3) return;
       const y = Number(parts[0]);
@@ -1766,10 +1778,18 @@
       }
 
       bodyEl.innerHTML = html;
+    }
+
+    function openDayEventsModalByDateKey(dateKey) {
+      if (!dateKey) return;
+      clearInputMiniCalSilently();
+      currentDayDetailDateKey = dateKey;
+      renderDayEventsModalContent(dateKey);
+
       const modal = document.getElementById('dayEventsModal');
       if (!modal.classList.contains('open')) {
         modal.classList.add('open');
-        pushHistoryOverlayState('dayEventsModal');
+        pushOverlayLayer('dayEventsModal');
       }
     }
 
@@ -1779,13 +1799,8 @@
       openDayEventsModalByDateKey(item.dateKey);
     }
 
-    function closeDayEventsModal(skipHistoryBack) {
-      const modal = document.getElementById('dayEventsModal');
-      const wasOpen = modal.classList.contains('open');
-      modal.classList.remove('open');
-      if (wasOpen && !skipHistoryBack) {
-        popHistoryOverlayStateIfMatches('dayEventsModal');
-      }
+    function closeDayEventsModal() {
+      requestCloseTopOverlay('dayEventsModal');
     }
 
     function closeDayEventsOnBg(e) {
@@ -1794,11 +1809,10 @@
       }
     }
 
+    // 詳細モーダル内の予定をタップして編集モーダルを上に重ねて開く（戻る操作で1個前の詳細モーダルへ戻れるようにする）
     function openCalendarEventEditModal(idx) {
       const evItem = dayDetailEditableItems[idx];
       if (!evItem || !evItem.id) return;
-
-      closeDayEventsModal(true);
 
       const titleHeader = document.getElementById('editModalTitle');
       if (titleHeader) titleHeader.textContent = '予定の編集';
@@ -1816,7 +1830,7 @@
       const modal = document.getElementById('editModal');
       if (!modal.classList.contains('open')) {
         modal.classList.add('open');
-        pushHistoryOverlayState('editModal');
+        pushOverlayLayer('editModal');
       }
     }
 
@@ -1932,6 +1946,12 @@
       populateCalendarTargetSelect();
       renderWeekCalendar();
       renderTasks(data.tasks);
+
+      // 日付詳細モーダルが裏で開いている場合は最新データで表示を更新
+      const dayModal = document.getElementById('dayEventsModal');
+      if (dayModal && dayModal.classList.contains('open') && currentDayDetailDateKey) {
+        renderDayEventsModalContent(currentDayDetailDateKey);
+      }
     }
 
     async function reloadTasks(isSilent) {
@@ -2544,7 +2564,7 @@
     }
 
     function openEditModal(id) {
-      closeInputMiniCal(true);
+      clearInputMiniCalSilently();
       const task = currentTasksMap[id];
       if (!task) return;
 
@@ -2564,17 +2584,12 @@
       const modal = document.getElementById('editModal');
       if (!modal.classList.contains('open')) {
         modal.classList.add('open');
-        pushHistoryOverlayState('editModal');
+        pushOverlayLayer('editModal');
       }
     }
 
     function closeEditModal() {
-      const modal = document.getElementById('editModal');
-      const wasOpen = modal.classList.contains('open');
-      modal.classList.remove('open');
-      if (wasOpen) {
-        popHistoryOverlayStateIfMatches('editModal');
-      }
+      requestCloseTopOverlay('editModal');
     }
 
     function closeModalOnBg(e) {
