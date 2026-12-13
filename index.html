@@ -196,7 +196,7 @@
       background: #1e1e1e;
       border: 1px solid #2c2c2c;
       border-radius: 9px;
-      padding: 6px 1px;
+      padding: 6px 1px 10px 1px;
       text-align: center;
       cursor: pointer;
       user-select: none;
@@ -205,6 +205,18 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
+      position: relative;
+    }
+    .day-cell.has-event::after {
+      content: "";
+      position: absolute;
+      bottom: 3px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background-color: #4fc3f7;
     }
     .day-cell:hover {
       filter: brightness(1.15);
@@ -619,7 +631,7 @@
       border-color: #666666;
     }
     .input-mini-cal .day-cell {
-      padding: 4px 1px;
+      padding: 4px 1px 10px 1px;
       border-radius: 7px;
     }
     .input-mini-cal .day-dow {
@@ -1478,31 +1490,11 @@
           resolve(googleAccessToken);
           return;
         }
-        if (!tokenClient) {
-          showLoginOverlay();
-          reject(new Error('Googleアカウントでログインしてください'));
-          return;
-        }
-        const prevCallback = tokenClient.callback;
-        tokenClient.callback = (res) => {
-          tokenClient.callback = prevCallback;
-          if (res.error) {
-            googleAccessToken = '';
-            localStorage.removeItem(STORAGE_KEY_ACCESS_TOKEN);
-            showLoginOverlay();
-            reject(new Error('セッションの有効期限が切れました。再度ログインしてください。'));
-            return;
-          }
-          googleAccessToken = res.access_token;
-          const expiresIn = Number(res.expires_in || 3500);
-          localStorage.setItem(STORAGE_KEY_ACCESS_TOKEN, googleAccessToken);
-          localStorage.setItem(STORAGE_KEY_TOKEN_EXP, String(Date.now() + expiresIn * 1000));
-          resolve(googleAccessToken);
-        };
-        const savedEmail = localStorage.getItem(STORAGE_KEY_USER_EMAIL) || '';
-        const reqOpts = { prompt: '' };
-        if (savedEmail) reqOpts.login_hint = savedEmail;
-        tokenClient.requestAccessToken(reqOpts);
+        // 非同期処理内からの自動ポップアップ（ブロック原因）をやめ、ログイン画面を表示する
+        googleAccessToken = '';
+        localStorage.removeItem(STORAGE_KEY_ACCESS_TOKEN);
+        showLoginOverlay();
+        reject(new Error('セッションの有効期限が切れました。再度ログインしてください。'));
       });
     }
 
@@ -3037,6 +3029,19 @@
       ).join('<span class="note-sep"> , </span>');
     }
 
+    // その日にGoogleカレンダーの予定（直接記入またはサブカレンダー）があるか判定
+    function hasCalendarEventOnDate(dateKey) {
+      const directList = (currentDirectCalEventsMap && currentDirectCalEventsMap[dateKey]) || [];
+      if (directList.length > 0) return true;
+
+      for (const cal of (currentCalendarsList || [])) {
+        if (cal.isPrimary) continue;
+        const subEvs = currentEventsByCalendar && currentEventsByCalendar[cal.id] && currentEventsByCalendar[cal.id][dateKey];
+        if (subEvs && subEvs.length > 0) return true;
+      }
+      return false;
+    }
+
     function renderWeekCalendar() {
       const topScroll = document.getElementById('weekScroll');
       const inputScroll = document.getElementById('inputWeekScroll');
@@ -3085,6 +3090,7 @@
         if (dow === 6) classes.push('sat');
         if (dow === 0) classes.push('sun');
         if (holidayName) classes.push('holiday');
+        if (hasCalendarEventOnDate(dateKey)) classes.push('has-event');
 
         let inlineStyle = '';
         if (matchedRule) {
