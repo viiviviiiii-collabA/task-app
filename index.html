@@ -414,6 +414,21 @@
       font-size: 12px;
       opacity: 0.92;
     }
+    .cal-count-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      margin-left: 8px;
+      padding: 1px 7px;
+      font-size: 11px;
+      font-weight: bold;
+      color: #8ab4f8;
+      background: rgba(138, 180, 248, 0.14);
+      border: 1px solid rgba(138, 180, 248, 0.35);
+      border-radius: 10px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
 
     .task-item {
       display: flex;
@@ -3029,17 +3044,24 @@
       ).join('<span class="note-sep"> , </span>');
     }
 
-    // その日にGoogleカレンダーの予定（直接記入またはサブカレンダー）があるか判定
-    function hasCalendarEventOnDate(dateKey) {
-      const directList = (currentDirectCalEventsMap && currentDirectCalEventsMap[dateKey]) || [];
-      if (directList.length > 0) return true;
+    // その日にアプリ以外で入っているカレンダーの予定数（直接記入＋サブカレンダー）を取得
+    function getExternalCalendarEventCount(dateKey) {
+      if (!dateKey) return 0;
+      let count = ((currentDirectCalEventsMap && currentDirectCalEventsMap[dateKey]) || []).length;
 
       for (const cal of (currentCalendarsList || [])) {
         if (cal.isPrimary) continue;
         const subEvs = currentEventsByCalendar && currentEventsByCalendar[cal.id] && currentEventsByCalendar[cal.id][dateKey];
-        if (subEvs && subEvs.length > 0) return true;
+        if (subEvs && subEvs.length > 0) {
+          count += subEvs.length;
+        }
       }
-      return false;
+      return count;
+    }
+
+    // その日にGoogleカレンダーの予定があるか判定
+    function hasCalendarEventOnDate(dateKey) {
+      return getExternalCalendarEventCount(dateKey) > 0;
     }
 
     function renderWeekCalendar() {
@@ -3500,7 +3522,11 @@
               const relHtml = subParts.length > 0
                 ? `<span class="relative-days">・ ${escapeHtml(subParts.join(' / '))}</span>`
                 : '';
-              htmlActive += `<div class="date-divider${styleInfo.className}" title="タップしてこの日の予定を表示" onclick="openDayEventsModalByDateKey('${escapeJsString(t.dateInput)}')">${escapeHtml(t.dateLabel)}${relHtml}</div>`;
+              const calCount = getExternalCalendarEventCount(t.dateInput);
+              const calCountHtml = calCount > 0
+                ? `<span class="cal-count-badge">📅 ${calCount}件</span>`
+                : '';
+              htmlActive += `<div class="date-divider${styleInfo.className}" title="タップしてこの日の予定を表示" onclick="openDayEventsModalByDateKey('${escapeJsString(t.dateInput)}')">${escapeHtml(t.dateLabel)}${relHtml}${calCountHtml}</div>`;
             }
 
             const itemOverdueClass = t.isOverdue ? ' overdue' : '';
