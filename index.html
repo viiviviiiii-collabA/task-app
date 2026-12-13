@@ -277,7 +277,7 @@
       cursor: not-allowed;
     }
 
-    /* 日付区切り線 */
+    /* 日付区切り線（タップで予定詳細モーダル表示） */
     .date-divider {
       display: flex;
       align-items: center;
@@ -286,6 +286,14 @@
       font-size: 13px;
       font-weight: bold;
       letter-spacing: 0.5px;
+      cursor: pointer;
+      padding: 4px 2px;
+      border-radius: 6px;
+      transition: background-color 0.15s;
+      user-select: none;
+    }
+    .date-divider:hover {
+      background: rgba(255, 255, 255, 0.05);
     }
     .date-divider:first-child {
       margin-top: 8px;
@@ -596,6 +604,10 @@
     input:focus, select:focus, textarea:focus {
       border-color: #4fc3f7;
     }
+    input:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
     .add-btn {
       padding: 12px 20px;
       font-size: 15px;
@@ -686,7 +698,12 @@
       margin-bottom: 6px;
       font-weight: bold;
     }
-    .form-group input, .form-group select, .form-group textarea {
+    .form-group input[type="text"],
+    .form-group input[type="url"],
+    .form-group input[type="date"],
+    .form-group input[type="time"],
+    .form-group select,
+    .form-group textarea {
       width: 100%;
     }
     .form-group textarea {
@@ -736,7 +753,15 @@
       background: #252525;
       border: 1px solid #343434;
       border-radius: 9px;
-      padding: 9px 12px;
+      padding: 10px 12px;
+    }
+    .day-detail-item.editable {
+      cursor: pointer;
+      transition: background-color 0.15s, border-color 0.15s;
+    }
+    .day-detail-item.editable:hover {
+      background: #2e2e2e;
+      border-color: #4fc3f7;
     }
     .day-detail-item.holiday-item {
       background: rgba(255, 107, 107, 0.12);
@@ -946,6 +971,33 @@
     .time-row input {
       flex: 1;
     }
+    .end-time-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-top: 8px;
+    }
+    .end-time-check-label {
+      display: inline-flex !important;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 0 !important;
+      font-size: 13px !important;
+      color: #e8eaed !important;
+      cursor: pointer;
+      white-space: nowrap;
+      user-select: none;
+    }
+    .end-time-check-label input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: #4fc3f7;
+      cursor: pointer;
+      margin: 0;
+    }
+    .end-time-row input[type="time"] {
+      flex: 1;
+    }
     .clear-time-btn {
       padding: 12px 12px;
       font-size: 13px;
@@ -1070,7 +1122,7 @@
     </div>
   </div>
 
-  <!-- 上部ミニカレンダー日付タップ時の「その日のカレンダー予定」詳細モーダル -->
+  <!-- 上部ミニカレンダー・日付区切り線タップ時の「その日のカレンダー予定」詳細モーダル -->
   <div id="dayEventsModal" class="modal-overlay" onclick="closeDayEventsOnBg(event)">
     <div class="modal-box">
       <div class="day-detail-header">
@@ -1146,14 +1198,15 @@
     </div>
   </div>
 
-  <!-- タスク編集用モーダルダイアログ -->
+  <!-- タスク・予定編集用モーダルダイアログ（終了時刻チェックボックス対応） -->
   <div id="editModal" class="modal-overlay" onclick="closeModalOnBg(event)">
     <div class="modal-box">
-      <h3 class="modal-title" style="margin-bottom: 16px;">タスクの編集</h3>
+      <h3 id="editModalTitle" class="modal-title" style="margin-bottom: 16px;">タスクの編集</h3>
       <input type="hidden" id="editTaskId">
+      <input type="hidden" id="editCalendarId">
       <div class="form-group">
-        <label for="editTitle">タスク名</label>
-        <input type="text" id="editTitle" placeholder="タスク名を入力">
+        <label for="editTitle">タイトル</label>
+        <input type="text" id="editTitle" placeholder="タイトルを入力">
       </div>
       <div class="form-group">
         <label for="editDate">日付</label>
@@ -1167,8 +1220,15 @@
       <div class="form-group">
         <label for="editTime">時間（空欄で終日予定）</label>
         <div class="time-row">
-          <input type="time" id="editTime">
+          <input type="time" id="editTime" oninput="handleStartTimeChange()">
           <button type="button" class="clear-time-btn" onclick="clearEditTime()">終日にする</button>
+        </div>
+        <div class="end-time-row">
+          <label class="end-time-check-label" for="editHasEndTime">
+            <input type="checkbox" id="editHasEndTime" onchange="toggleEndTimeInput()">
+            終了時刻を指定
+          </label>
+          <input type="time" id="editEndTime" disabled>
         </div>
       </div>
       <div class="form-group">
@@ -1193,7 +1253,7 @@
     // 祝日・休日のデフォルト文字色
     const HOLIDAY_TEXT_COLOR = '#ff6b6b';
 
-    // ミニカレンダー用カラーパレット定義（背景・枠線・ヘッダー文字色）
+    // ミニカレンダー用カラーパレット定義
     const CAL_COLOR_PRESETS = {
       green:  { label: '緑',     bg: 'rgba(76, 175, 80, 0.24)',  border: '#66bb6a', swatch: '#66bb6a', text: '#66bb6a' },
       purple: { label: '紫',     bg: 'rgba(171, 71, 188, 0.26)', border: '#ba68c8', swatch: '#ba68c8', text: '#ce93d8' },
@@ -1214,6 +1274,7 @@
     let currentCalEventsMap = {};
     let currentDirectCalEventsMap = {};
     let currentEventsByCalendar = {};
+    let dayDetailEditableItems = []; // 詳細モーダル表示中の編集可能予定リスト
     let calColorRules = loadCalColorRules();
     let taskSortOrder = localStorage.getItem(STORAGE_KEY_SORT_ORDER) || 'timed_first';
     let weekDatesList = [];
@@ -1229,7 +1290,6 @@
       });
     }
 
-    // 文字列または { title, time, isAllDay } オブジェクトからタイトルを取り出すヘルパー
     function getEvEntryTitle(entry) {
       if (!entry) return '';
       return (typeof entry === 'string') ? entry : (entry.title || '');
@@ -1506,36 +1566,59 @@
       showUnconfiguredMessage();
     }
 
-    // 上部ミニカレンダーの日付タップ時に、その日の「直接カレンダー予定・他のカレンダー予定・祝日」を表示するモーダルを開く
-    function openDayEventsModal(dayIndex) {
+    // 指定日付キー（"yyyy-MM-dd"）の「直接カレンダーに入れた予定・他のカレンダーの予定・祝日」モーダルを開く
+    function openDayEventsModalByDateKey(dateKey) {
+      if (!dateKey) return;
       closeInputMiniCal();
-      const item = weekDatesList[dayIndex];
-      if (!item) return;
+
+      const parts = dateKey.split('-');
+      if (parts.length !== 3) return;
+      const y = Number(parts[0]);
+      const m = Number(parts[1]);
+      const d = Number(parts[2]);
+      const targetDate = new Date(y, m - 1, d);
+      const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+      const dow = targetDate.getDay();
+      const dowLabel = weekdays[dow];
+      const shortDate = `${m}/${d}`;
+
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const diffDays = Math.round((targetDate - today) / (1000 * 60 * 60 * 24));
+
+      const holidayName = (currentHolidaysMap && currentHolidaysMap[dateKey]) || '';
 
       const titleEl = document.getElementById('dayDetailTitle');
       const offsetEl = document.getElementById('dayDetailOffset');
       const bodyEl = document.getElementById('dayDetailBody');
       if (!titleEl || !offsetEl || !bodyEl) return;
 
-      titleEl.textContent = `${item.yyyy}年 ${item.shortDate} (${item.dowLabel})`;
+      titleEl.textContent = `${y}年 ${shortDate} (${dowLabel})`;
       titleEl.className = 'day-detail-date';
-      if (item.holidayName || item.dow === 0) {
+      if (holidayName || dow === 0) {
         titleEl.classList.add('holiday');
-      } else if (item.dow === 6) {
+      } else if (dow === 6) {
         titleEl.classList.add('sat');
       }
-      offsetEl.textContent = item.index === 0 ? '今日' : `+${item.index}日`;
+
+      if (diffDays === 0) {
+        offsetEl.textContent = '今日';
+      } else if (diffDays > 0) {
+        offsetEl.textContent = `+${diffDays}日`;
+      } else {
+        offsetEl.textContent = `${Math.abs(diffDays)}日前`;
+      }
 
       let html = '';
 
       // 1. 祝日・休日情報
-      if (item.holidayName) {
+      if (holidayName) {
         html += `
           <div class="day-detail-section-title">祝日・休日</div>
           <div class="day-detail-list">
             <div class="day-detail-item holiday-item">
               <div class="day-detail-item-left">
-                <div class="day-detail-title">${escapeHtml(item.holidayName)}</div>
+                <div class="day-detail-title">${escapeHtml(holidayName)}</div>
               </div>
               <span class="day-detail-time">終日</span>
             </div>
@@ -1543,62 +1626,102 @@
         `;
       }
 
-      // 2. 直接カレンダーに入れた予定 & 他のカレンダーの予定を収集
-      const directList = (currentDirectCalEventsMap && currentDirectCalEventsMap[item.dateKey]) || [];
-      const subCalItems = [];
+      // 2. 編集可能な予定（直接記入・他のカレンダー）を収集
+      dayDetailEditableItems = [];
+      const directList = (currentDirectCalEventsMap && currentDirectCalEventsMap[dateKey]) || [];
+
+      directList.forEach(ev => {
+        if (typeof ev === 'string') {
+          dayDetailEditableItems.push({
+            id: '',
+            calendarId: '',
+            sourceLabel: '📅 マイカレンダー（直接記入）',
+            title: ev,
+            time: '終日',
+            startTime: '',
+            endTime: '',
+            dateInput: dateKey,
+            description: ''
+          });
+        } else {
+          dayDetailEditableItems.push({
+            id: ev.id || '',
+            calendarId: ev.calendarId || '',
+            sourceLabel: '📅 マイカレンダー（直接記入）',
+            title: ev.title || '',
+            time: ev.time || '終日',
+            startTime: ev.startTime || '',
+            endTime: ev.endTime || '',
+            dateInput: ev.dateInput || dateKey,
+            description: ev.description || ''
+          });
+        }
+      });
 
       (currentCalendarsList || []).forEach(cal => {
         if (cal.isPrimary) return;
-        const evs = (currentEventsByCalendar && currentEventsByCalendar[cal.id] && currentEventsByCalendar[cal.id][item.dateKey]) || [];
+        const evs = (currentEventsByCalendar && currentEventsByCalendar[cal.id] && currentEventsByCalendar[cal.id][dateKey]) || [];
         evs.forEach(ev => {
-          subCalItems.push({
-            calName: cal.name,
-            title: getEvEntryTitle(ev),
-            time: getEvEntryTime(ev)
-          });
+          if (typeof ev === 'string') {
+            dayDetailEditableItems.push({
+              id: '',
+              calendarId: cal.id,
+              sourceLabel: `📅 ${cal.name}`,
+              title: ev,
+              time: '終日',
+              startTime: '',
+              endTime: '',
+              dateInput: dateKey,
+              description: ''
+            });
+          } else {
+            dayDetailEditableItems.push({
+              id: ev.id || '',
+              calendarId: ev.calendarId || cal.id,
+              sourceLabel: `📅 ${cal.name}`,
+              title: ev.title || '',
+              time: ev.time || '終日',
+              startTime: ev.startTime || '',
+              endTime: ev.endTime || '',
+              dateInput: ev.dateInput || dateKey,
+              description: ev.description || ''
+            });
+          }
         });
       });
 
-      const hasAnyEvents = directList.length > 0 || subCalItems.length > 0;
-
-      if (hasAnyEvents) {
-        html += `<div class="day-detail-section-title">カレンダーの予定（直接記入・他のカレンダー）</div>`;
+      if (dayDetailEditableItems.length > 0) {
+        html += `<div class="day-detail-section-title">カレンダーの予定（タップで編集）</div>`;
         html += `<div class="day-detail-list">`;
 
-        directList.forEach(ev => {
-          const evTitle = getEvEntryTitle(ev);
-          const evTime = getEvEntryTime(ev) || '終日';
+        dayDetailEditableItems.forEach((evItem, idx) => {
+          const canEdit = Boolean(evItem.id);
+          const itemClass = canEdit ? 'day-detail-item editable' : 'day-detail-item';
+          const clickAttr = canEdit ? `onclick="openCalendarEventEditModal(${idx})"` : '';
           html += `
-            <div class="day-detail-item">
+            <div class="${itemClass}" ${clickAttr}>
               <div class="day-detail-item-left">
-                <div class="day-detail-title">${escapeHtml(evTitle)}</div>
-                <div class="day-detail-source">📅 マイカレンダー（直接記入）</div>
+                <div class="day-detail-title">${escapeHtml(evItem.title)}</div>
+                <div class="day-detail-source">${escapeHtml(evItem.sourceLabel)}</div>
               </div>
-              <span class="day-detail-time">${escapeHtml(evTime)}</span>
-            </div>
-          `;
-        });
-
-        subCalItems.forEach(sub => {
-          const evTime = sub.time || '終日';
-          html += `
-            <div class="day-detail-item">
-              <div class="day-detail-item-left">
-                <div class="day-detail-title">${escapeHtml(sub.title)}</div>
-                <div class="day-detail-source">📅 ${escapeHtml(sub.calName)}</div>
-              </div>
-              <span class="day-detail-time">${escapeHtml(evTime)}</span>
+              <span class="day-detail-time">${escapeHtml(evItem.time)}</span>
             </div>
           `;
         });
 
         html += `</div>`;
-      } else if (!item.holidayName) {
+      } else if (!holidayName) {
         html += `<div class="day-detail-empty">直接記入・他のカレンダーの予定はありません</div>`;
       }
 
       bodyEl.innerHTML = html;
       document.getElementById('dayEventsModal').classList.add('open');
+    }
+
+    function openDayEventsModal(dayIndex) {
+      const item = weekDatesList[dayIndex];
+      if (!item) return;
+      openDayEventsModalByDateKey(item.dateKey);
     }
 
     function closeDayEventsModal() {
@@ -1609,6 +1732,29 @@
       if (e.target.id === 'dayEventsModal') {
         closeDayEventsModal();
       }
+    }
+
+    // 詳細モーダル内の予定をタップして編集モーダルを開く
+    function openCalendarEventEditModal(idx) {
+      const evItem = dayDetailEditableItems[idx];
+      if (!evItem || !evItem.id) return;
+
+      closeDayEventsModal();
+
+      const titleHeader = document.getElementById('editModalTitle');
+      if (titleHeader) titleHeader.textContent = '予定の編集';
+
+      document.getElementById('editTaskId').value = evItem.id;
+      document.getElementById('editCalendarId').value = evItem.calendarId || '';
+      document.getElementById('editTitle').value = evItem.title;
+      document.getElementById('editDate').value = evItem.dateInput || '';
+      document.getElementById('editDescription').value = evItem.description || '';
+
+      setEditModalTimes(evItem.startTime || '', evItem.endTime || '');
+      updateModalDateNote();
+      updateModalUrls();
+
+      document.getElementById('editModal').classList.add('open');
     }
 
     // タブ切り替え時に一気にページ最上部へ戻す（即時スクロール）
@@ -1976,7 +2122,6 @@
       }
     }
 
-    // 指定日の予定一覧から、設定された色分けルールに一致するスタイルを取得
     function getMatchedDayColorRule(dateKey) {
       if (!calColorRules || calColorRules.length === 0) return null;
 
@@ -2019,7 +2164,6 @@
       return null;
     }
 
-    // ヘッダー表示用の色付きHTML文字列を生成するヘルパー
     function buildColoredNoteHtml(segments) {
       if (!segments || segments.length === 0) return '';
       return segments.map(seg =>
@@ -2027,7 +2171,6 @@
       ).join('<span class="note-sep"> , </span>');
     }
 
-    // 上部ミニカレンダー（タップで予定詳細モーダル）と下部入力時ミニカレンダー（タップで日付入力）を描画
     function renderWeekCalendar() {
       const topScroll = document.getElementById('weekScroll');
       const inputScroll = document.getElementById('inputWeekScroll');
@@ -2099,14 +2242,12 @@
           <span class="day-offset">${offsetText}</span>
         `;
 
-        // 上部ミニカレンダー：タップでその日の直接記入・他カレンダー予定モーダルを表示
         topHtml += `
           <div class="${classes.join(' ')}" style="${inlineStyle}" title="${escapeHtml(titleAttr)}" onclick="openDayEventsModal(${i})">
             ${innerCellHtml}
           </div>
         `;
 
-        // 入力時ミニカレンダー：タップで入力バーに日付を挿入
         inputHtml += `
           <div class="${classes.join(' ')}" style="${inlineStyle}" title="${escapeHtml(titleAttr)}" onclick="selectInputCalendarDate(${i}, '${shortDate}')">
             ${innerCellHtml}
@@ -2115,7 +2256,7 @@
       }
 
       if (topScroll) {
-        topScroll.innerHTML = topHtml;
+        topScroll.innerHTML = htmlWithTop(topHtml);
         topScroll.scrollLeft = prevTopLeft;
         updateWeekHeaderByScroll('top');
       }
@@ -2125,6 +2266,8 @@
         updateWeekHeaderByScroll('input');
       }
     }
+
+    function htmlWithTop(h) { return h; }
 
     let scrollTickingTop = false;
     let scrollTickingInput = false;
@@ -2182,7 +2325,6 @@
       }
     }
 
-    // 下部入力時ミニカレンダーの日付タップ処理（入力バーへ日付を挿入）
     function selectInputCalendarDate(dayIndex, shortDate) {
       const inputHolidayNote = document.getElementById('inputCalHolidayNote');
       const item = weekDatesList[dayIndex];
@@ -2284,16 +2426,81 @@
       updateModalDateNote();
     }
 
+    // 開始時刻＋30分を計算するヘルパー
+    function calcDefaultEndTime(startTimeStr) {
+      if (!startTimeStr) return '';
+      const parts = startTimeStr.split(':');
+      if (parts.length !== 2) return '';
+      const totalMins = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10) + 30;
+      const eh = Math.floor(totalMins / 60) % 24;
+      const em = totalMins % 60;
+      return `${String(eh).padStart(2, '0')}:${String(em).padStart(2, '0')}`;
+    }
+
+    // 編集モーダルの開始時刻・終了時刻チェックボックス状態を初期化
+    function setEditModalTimes(startTime, endTime) {
+      const startInput = document.getElementById('editTime');
+      const endCheck = document.getElementById('editHasEndTime');
+      const endInput = document.getElementById('editEndTime');
+
+      startInput.value = startTime || '';
+
+      // 終了時刻があり、かつ開始時刻から30分枠以外（または明示的な終了時刻あり）の場合に初期チェックON
+      const default30End = calcDefaultEndTime(startTime);
+      const hasCustomEnd = Boolean(startTime && endTime && endTime !== default30End);
+
+      endCheck.checked = hasCustomEnd;
+      endInput.disabled = !hasCustomEnd;
+      endInput.value = hasCustomEnd ? endTime : (startTime ? default30End : '');
+    }
+
+    function toggleEndTimeInput() {
+      const startInput = document.getElementById('editTime');
+      const endCheck = document.getElementById('editHasEndTime');
+      const endInput = document.getElementById('editEndTime');
+
+      if (endCheck.checked) {
+        if (!startInput.value) {
+          startInput.value = '09:00';
+        }
+        endInput.disabled = false;
+        if (!endInput.value) {
+          endInput.value = calcDefaultEndTime(startInput.value);
+        }
+      } else {
+        endInput.disabled = true;
+      }
+    }
+
+    function handleStartTimeChange() {
+      const startInput = document.getElementById('editTime');
+      const endCheck = document.getElementById('editHasEndTime');
+      const endInput = document.getElementById('editEndTime');
+
+      if (!startInput.value) {
+        endCheck.checked = false;
+        endInput.disabled = true;
+        endInput.value = '';
+      } else if (!endCheck.checked) {
+        endInput.value = calcDefaultEndTime(startInput.value);
+      }
+    }
+
     function openEditModal(id) {
       closeInputMiniCal();
       const task = currentTasksMap[id];
       if (!task) return;
 
+      const titleHeader = document.getElementById('editModalTitle');
+      if (titleHeader) titleHeader.textContent = 'タスクの編集';
+
       document.getElementById('editTaskId').value = task.id;
+      document.getElementById('editCalendarId').value = task.calendarId || '';
       document.getElementById('editTitle').value = task.title;
       document.getElementById('editDate').value = task.dateInput || '';
-      document.getElementById('editTime').value = task.time || '';
       document.getElementById('editDescription').value = task.description || '';
+
+      setEditModalTimes(task.time || '', task.endTime || '');
       updateModalDateNote();
       updateModalUrls();
 
@@ -2312,22 +2519,34 @@
 
     function clearEditTime() {
       document.getElementById('editTime').value = '';
+      const endCheck = document.getElementById('editHasEndTime');
+      const endInput = document.getElementById('editEndTime');
+      endCheck.checked = false;
+      endInput.disabled = true;
+      endInput.value = '';
     }
 
     async function saveTaskEdit() {
       const id = document.getElementById('editTaskId').value;
+      const calendarId = document.getElementById('editCalendarId').value;
       const title = document.getElementById('editTitle').value.trim();
       const dateStr = document.getElementById('editDate').value;
       const timeStr = document.getElementById('editTime').value;
+      const hasEndTime = document.getElementById('editHasEndTime').checked;
+      const endTimeStr = (timeStr && hasEndTime) ? document.getElementById('editEndTime').value : '';
       const description = document.getElementById('editDescription').value;
       const saveBtn = document.getElementById('saveEditBtn');
 
       if (!title) {
-        alert('タスク名を入力してください');
+        alert('タイトルを入力してください');
         return;
       }
       if (!dateStr) {
         alert('日付を選択してください');
+        return;
+      }
+      if (timeStr && hasEndTime && !endTimeStr) {
+        alert('終了時刻を入力してください');
         return;
       }
 
@@ -2338,9 +2557,11 @@
         const data = await callGasApi({
           action: 'update',
           id: id,
+          calendarId: calendarId,
           title: title,
           dateStr: dateStr,
           timeStr: timeStr,
+          endTimeStr: endTimeStr,
           description: description
         });
         closeEditModal();
@@ -2397,11 +2618,11 @@
 
     function formatTaskTimeDisplay(t) {
       if (!t || !t.time) return '';
-      if (t.time === '08:30' && t.endTime === '11:30') {
-        return '8:30〜11:30';
-      }
-      if (t.time === '13:00' && t.endTime === '17:00') {
-        return '13:00〜17:00';
+      const default30End = calcDefaultEndTime(t.time);
+      if (t.endTime && t.endTime !== t.time && t.endTime !== default30End) {
+        const startClean = t.time.replace(/^0(\d):/, '$1:');
+        const endClean = t.endTime.replace(/^0(\d):/, '$1:');
+        return `${startClean}〜${endClean}`;
       }
       return t.time;
     }
@@ -2474,7 +2695,8 @@
               const relHtml = subParts.length > 0
                 ? `<span class="relative-days">・ ${escapeHtml(subParts.join(' / '))}</span>`
                 : '';
-              htmlActive += `<div class="date-divider${styleInfo.className}">${escapeHtml(t.dateLabel)}${relHtml}</div>`;
+              // 日付区切り線タップでその日の直接記入・他カレンダー予定モーダルを表示
+              htmlActive += `<div class="date-divider${styleInfo.className}" title="タップしてこの日の予定を表示" onclick="openDayEventsModalByDateKey('${escapeJsString(t.dateInput)}')">${escapeHtml(t.dateLabel)}${relHtml}</div>`;
             }
 
             const itemOverdueClass = t.isOverdue ? ' overdue' : '';
