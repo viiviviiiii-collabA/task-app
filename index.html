@@ -10,6 +10,7 @@
   <link rel="icon" type="image/png" href="./app-icon-192.png">
   <link rel="apple-touch-icon" href="./app-icon-192.png">
   <title>タスク管理</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     :root {
       color-scheme: dark;
@@ -24,6 +25,80 @@
       -webkit-tap-highlight-color: transparent;
       overflow-x: hidden;
     }
+
+    /* 初回起動時・未ログイン時の全画面Googleログインオーバーレイ */
+    .login-overlay {
+      position: fixed;
+      inset: 0;
+      background: #121212;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 3000;
+    }
+    .login-overlay.open {
+      display: flex;
+    }
+    .login-card {
+      background: #1e1e1e;
+      border: 1px solid #333333;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 380px;
+      padding: 32px 24px;
+      text-align: center;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7);
+    }
+    .login-app-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 14px;
+      margin-bottom: 14px;
+    }
+    .login-title {
+      font-size: 21px;
+      font-weight: bold;
+      color: #f1f3f4;
+      margin: 0 0 10px 0;
+    }
+    .login-desc {
+      font-size: 13px;
+      color: #9aa0a6;
+      line-height: 1.6;
+      margin: 0 0 24px 0;
+    }
+    .google-login-btn {
+      width: 100%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: #ffffff;
+      color: #1f1f1f;
+      border: none;
+      border-radius: 10px;
+      padding: 13px 16px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+      transition: background-color 0.15s;
+    }
+    .google-login-btn:hover {
+      background: #f1f3f4;
+    }
+    .login-note {
+      margin-top: 18px;
+      font-size: 11px;
+      color: #757575;
+      line-height: 1.5;
+    }
+    .login-privacy-link {
+      color: #4fc3f7;
+      text-decoration: none;
+    }
+
     /* 上部固定の3週間横スクロールカレンダー＆タブ */
     .week-cal-wrapper {
       position: sticky;
@@ -101,6 +176,7 @@
       color: #4fc3f7;
       border-color: #4fc3f7;
     }
+
     /* カレンダー横スクロールコンテナ */
     .week-scroll {
       display: flex;
@@ -488,6 +564,7 @@
       text-align: center;
       margin: 8px 0 12px 0;
     }
+
     /* 下部固定の入力エリア＋入力時ポップアップミニカレンダー＋休日警告バー */
     .input-bar-wrapper {
       position: fixed;
@@ -635,17 +712,7 @@
       font-size: 15px;
       line-height: 1.6;
     }
-    .setup-open-btn {
-      margin-top: 14px;
-      padding: 10px 18px;
-      font-size: 14px;
-      font-weight: bold;
-      background: #0288d1;
-      color: #ffffff;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-    }
+
     /* モーダルダイアログ共通（重ね表示できるよう編集モーダルを上位z-indexに設定） */
     .modal-overlay {
       position: fixed;
@@ -714,6 +781,32 @@
       min-height: 84px;
       line-height: 1.4;
     }
+
+    /* 設定画面内のGoogleアカウント表示カード */
+    .account-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #252525;
+      border: 1px solid #343434;
+      border-radius: 9px;
+      padding: 10px 12px;
+    }
+    .account-email {
+      font-size: 13px;
+      font-weight: bold;
+      color: #f1f3f4;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .account-status {
+      font-size: 11px;
+      color: #66bb6a;
+      margin-top: 2px;
+    }
+
     /* 日付詳細モーダル内の予定リスト表示 */
     .day-detail-header {
       display: flex;
@@ -1020,13 +1113,6 @@
       gap: 10px;
       margin-top: 20px;
     }
-    .modal-actions-between {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      margin-top: 20px;
-    }
     .btn-cancel {
       padding: 10px 16px;
       font-size: 14px;
@@ -1041,7 +1127,7 @@
       background: #383838;
     }
     .btn-danger-outline {
-      padding: 10px 12px;
+      padding: 8px 12px;
       font-size: 12px;
       background: transparent;
       color: #ff8a80;
@@ -1049,6 +1135,8 @@
       border-radius: 8px;
       cursor: pointer;
       font-weight: bold;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .btn-danger-outline:hover {
       background: rgba(255, 107, 107, 0.12);
@@ -1074,6 +1162,31 @@
   </style>
 </head>
 <body>
+  <!-- 初回起動時・未ログイン時の全画面Googleログイン画面 -->
+  <div id="loginOverlay" class="login-overlay">
+    <div class="login-card">
+      <img src="./app-icon-192.png" alt="アプリアイコン" class="login-app-icon" onerror="this.style.display='none'">
+      <h1 class="login-title">タスク管理</h1>
+      <p class="login-desc">
+        Googleカレンダーと連携してタスクを管理します。<br>
+        ご利用になるGoogleアカウントでログインしてください。
+      </p>
+      <button type="button" id="googleLoginBtn" class="google-login-btn" onclick="startGoogleLogin()">
+        <svg width="20" height="20" viewBox="0 0 48 48">
+          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+          <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+        </svg>
+        Googleアカウントでログイン
+      </button>
+      <div class="login-note">
+        予定データはあなたのGoogleカレンダーに直接保存されます。<br>
+        <a href="./privacy.html" target="_blank" rel="noopener noreferrer" class="login-privacy-link">プライバシーポリシー</a>
+      </div>
+    </div>
+  </div>
+
   <!-- 上部固定：今日から3週間（21日間）の横スクロールカレンダー＆3タブ -->
   <div class="week-cal-wrapper">
     <div class="week-cal-inner">
@@ -1139,19 +1252,21 @@
     </div>
   </div>
 
-  <!-- 設定モーダル（API接続設定 ＋ ソート設定 ＋ ミニカレンダー色分けルール） -->
+  <!-- 設定モーダル（Googleアカウント管理 ＋ ソート設定 ＋ ミニカレンダー色分けルール） -->
   <div id="settingsModal" class="modal-overlay" onclick="closeSettingsOnBg(event)">
     <div class="modal-box">
       <h3 class="modal-title">設定</h3>
-      <p class="modal-subtitle">設定内容はこの端末のブラウザ内にのみ保存されます。</p>
+      <p class="modal-subtitle">設定内容はこの端末のブラウザ内に保存されます。</p>
 
       <div class="form-group">
-        <label for="settingGasUrl">GAS ウェブアプリ URL</label>
-        <input type="url" id="settingGasUrl" placeholder="https://script.google.com/macros/s/...../exec" autocomplete="off">
-      </div>
-      <div class="form-group">
-        <label for="settingSecretToken">合言葉（SECRET_TOKEN）</label>
-        <input type="text" id="settingSecretToken" placeholder="Code.gs に設定した合言葉を入力" autocomplete="off">
+        <label>連携中のGoogleアカウント</label>
+        <div class="account-box">
+          <div style="min-width: 0;">
+            <div id="settingAccountEmail" class="account-email">未ログイン</div>
+            <div class="account-status">Googleカレンダー直接同期</div>
+          </div>
+          <button type="button" class="btn-danger-outline" onclick="logoutGoogleAccount()">アカウント切替</button>
+        </div>
       </div>
 
       <hr class="modal-section-divider">
@@ -1191,12 +1306,8 @@
         <div id="colorRuleList" class="color-rule-list"></div>
       </div>
 
-      <div class="modal-actions-between">
-        <button type="button" class="btn-danger-outline" onclick="clearApiSettings()">API設定を消去</button>
-        <div style="display: flex; gap: 8px;">
-          <button type="button" id="cancelSettingsBtn" class="btn-cancel" onclick="closeSettingsModal()">閉じる</button>
-          <button type="button" class="btn-save" onclick="saveApiSettings()">保存して接続</button>
-        </div>
+      <div class="modal-actions">
+        <button type="button" id="cancelSettingsBtn" class="btn-cancel" onclick="closeSettingsModal()">閉じる</button>
       </div>
     </div>
   </div>
@@ -1247,16 +1358,29 @@
   </div>
 
   <script>
-    // localStorage 保存キー
-    const STORAGE_KEY_URL         = 'task_pwa_gas_api_url';
-    const STORAGE_KEY_TOKEN       = 'task_pwa_secret_token';
-    const STORAGE_KEY_COLOR_RULES = 'task_pwa_cal_color_rules';
-    const STORAGE_KEY_SORT_ORDER  = 'task_pwa_sort_order';
+    // =========================================================================
+    // ★Google Cloud Console で発行した OAuth クライアント ID をここに設定してください
+    // =========================================================================
+    const GOOGLE_CLIENT_ID = '821002328099-qmelbeh0j64ibnuuae21h6fi2lh02r95.apps.googleusercontent.com';
+    const CALENDAR_SCOPES  = 'https://www.googleapis.com/auth/calendar';
 
-    // 祝日・休日のデフォルト文字色
+    // Googleカレンダーの色定数（カラーID）
+    const COLOR_PEACOCK   = '7'; // ピーコック（未完了タスク）
+    const COLOR_GRAPE     = '3'; // グレープ（＠付き予定）
+    const COLOR_FLAMINGO  = '4'; // フラミンゴ（削除済み・ゴミ箱）
+    const COLOR_GRAPHITE  = '8'; // グラファイト（完了済み）
+    const DELETED_PREFIX  = '[削除] ';
+    const HOLIDAY_CALENDAR_ID = 'ja.japanese#holiday@group.v.calendar.google.com';
+
+    // localStorage 保存キー
+    const STORAGE_KEY_ACCESS_TOKEN = 'task_pwa_oauth_token';
+    const STORAGE_KEY_TOKEN_EXP    = 'task_pwa_oauth_exp';
+    const STORAGE_KEY_USER_EMAIL   = 'task_pwa_user_email';
+    const STORAGE_KEY_COLOR_RULES  = 'task_pwa_cal_color_rules';
+    const STORAGE_KEY_SORT_ORDER   = 'task_pwa_sort_order';
+
     const HOLIDAY_TEXT_COLOR = '#ff6b6b';
 
-    // ミニカレンダー用カラーパレット定義
     const CAL_COLOR_PRESETS = {
       green:  { label: '緑',     bg: 'rgba(76, 175, 80, 0.24)',  border: '#66bb6a', swatch: '#66bb6a', text: '#66bb6a' },
       purple: { label: '紫',     bg: 'rgba(171, 71, 188, 0.26)', border: '#ba68c8', swatch: '#ba68c8', text: '#ce93d8' },
@@ -1272,6 +1396,7 @@
     let currentTab = 'active';
     let latestTasksList = [];
     let currentTasksMap = {};
+    let rawPrimaryEventsMap = {};
     let currentHolidaysMap = {};
     let currentCalendarsList = [];
     let currentCalEventsMap = {};
@@ -1284,6 +1409,8 @@
     let weekDatesList = [];
     let lastSyncTime = 0;
 
+    let tokenClient = null;
+    let googleAccessToken = localStorage.getItem(STORAGE_KEY_ACCESS_TOKEN) || '';
     let skipHolidaysOnPostpone = localStorage.getItem('skipHolidaysOnPostpone') !== 'false';
 
     const TRASH_ICON_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`;
@@ -1292,6 +1419,949 @@
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(err => console.error('SW登録失敗:', err));
       });
+    }
+
+    // =========================================================================
+    // Google Identity Services (OAuth 2.0) 認証管理
+    // =========================================================================
+    function initGoogleAuth() {
+      if (!window.google || !google.accounts || !google.accounts.oauth2) {
+        setTimeout(initGoogleAuth, 150);
+        return;
+      }
+      tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: CALENDAR_SCOPES,
+        callback: async (tokenResponse) => {
+          if (tokenResponse.error) {
+            alert('Googleログインに失敗しました: ' + tokenResponse.error);
+            return;
+          }
+          googleAccessToken = tokenResponse.access_token;
+          const expiresIn = Number(tokenResponse.expires_in || 3500);
+          localStorage.setItem(STORAGE_KEY_ACCESS_TOKEN, googleAccessToken);
+          localStorage.setItem(STORAGE_KEY_TOKEN_EXP, String(Date.now() + expiresIn * 1000));
+
+          hideLoginOverlay();
+          await fetchUserEmail();
+          await reloadTasks(false);
+        }
+      });
+    }
+
+    function showLoginOverlay() {
+      modalStack = [];
+      ['editModal', 'dayEventsModal', 'settingsModal', 'inputMiniCal'].forEach(hideOverlayDomOnly);
+      document.getElementById('loginOverlay').classList.add('open');
+    }
+
+    function hideLoginOverlay() {
+      document.getElementById('loginOverlay').classList.remove('open');
+    }
+
+    function startGoogleLogin() {
+      if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.startsWith('ここに')) {
+        alert('index.html の GOOGLE_CLIENT_ID にクライアントIDを設定してください。');
+        return;
+      }
+      if (!tokenClient) {
+        alert('Google認証を読み込み中です。数秒後にもう一度タップしてください。');
+        return;
+      }
+      tokenClient.requestAccessToken({ prompt: 'select_account' });
+    }
+
+    function ensureValidToken() {
+      return new Promise((resolve, reject) => {
+        const exp = Number(localStorage.getItem(STORAGE_KEY_TOKEN_EXP) || '0');
+        if (googleAccessToken && Date.now() < exp - 60000) {
+          resolve(googleAccessToken);
+          return;
+        }
+        if (!tokenClient) {
+          showLoginOverlay();
+          reject(new Error('Googleアカウントでログインしてください'));
+          return;
+        }
+        const prevCallback = tokenClient.callback;
+        tokenClient.callback = (res) => {
+          tokenClient.callback = prevCallback;
+          if (res.error) {
+            googleAccessToken = '';
+            localStorage.removeItem(STORAGE_KEY_ACCESS_TOKEN);
+            showLoginOverlay();
+            reject(new Error('セッションの有効期限が切れました。再度ログインしてください。'));
+            return;
+          }
+          googleAccessToken = res.access_token;
+          const expiresIn = Number(res.expires_in || 3500);
+          localStorage.setItem(STORAGE_KEY_ACCESS_TOKEN, googleAccessToken);
+          localStorage.setItem(STORAGE_KEY_TOKEN_EXP, String(Date.now() + expiresIn * 1000));
+          resolve(googleAccessToken);
+        };
+        const savedEmail = localStorage.getItem(STORAGE_KEY_USER_EMAIL) || '';
+        const reqOpts = { prompt: '' };
+        if (savedEmail) reqOpts.login_hint = savedEmail;
+        tokenClient.requestAccessToken(reqOpts);
+      });
+    }
+
+    async function callGoogleCalendarApi(path, method = 'GET', bodyObj = null) {
+      const token = await ensureValidToken();
+      const options = {
+        method: method,
+        headers: {
+          'Authorization': 'Bearer ' + token,
+          'Content-Type': 'application/json'
+        }
+      };
+      if (bodyObj) {
+        options.body = JSON.stringify(bodyObj);
+      }
+      const res = await fetch('https://www.googleapis.com/calendar/v3' + path, options);
+      if (res.status === 401) {
+        googleAccessToken = '';
+        localStorage.removeItem(STORAGE_KEY_ACCESS_TOKEN);
+        showLoginOverlay();
+        throw new Error('認証の有効期限が切れました。再度ログインしてください。');
+      }
+      if (res.status === 204) return null;
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error((data.error && data.error.message) || 'Google Calendar API エラー');
+      }
+      return data;
+    }
+
+    async function fetchUserEmail() {
+      try {
+        const primaryCal = await callGoogleCalendarApi('/calendars/primary');
+        if (primaryCal && primaryCal.id) {
+          localStorage.setItem(STORAGE_KEY_USER_EMAIL, primaryCal.id);
+        }
+      } catch (e) {}
+    }
+
+    function logoutGoogleAccount() {
+      if (!confirm('現在のGoogleアカウントからログアウトして別のアカウントに切り替えますか？')) {
+        return;
+      }
+      if (googleAccessToken && window.google && google.accounts && google.accounts.oauth2) {
+        google.accounts.oauth2.revoke(googleAccessToken, () => {});
+      }
+      googleAccessToken = '';
+      localStorage.removeItem(STORAGE_KEY_ACCESS_TOKEN);
+      localStorage.removeItem(STORAGE_KEY_TOKEN_EXP);
+      localStorage.removeItem(STORAGE_KEY_USER_EMAIL);
+      latestTasksList = [];
+      currentTasksMap = {};
+      rawPrimaryEventsMap = {};
+      renderTasks([]);
+      showLoginOverlay();
+    }
+
+    // =========================================================================
+    // 日時・タイムゾーン変換ヘルパー（日本時間 Asia/Tokyo 基準）
+    // =========================================================================
+    function formatDateYMD(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatDateTimeISO(dateObj) {
+      const ymd = formatDateYMD(dateObj);
+      const hh = String(dateObj.getHours()).padStart(2, '0');
+      const mm = String(dateObj.getMinutes()).padStart(2, '0');
+      const ss = String(dateObj.getSeconds()).padStart(2, '0');
+      return `${ymd}T${hh}:${mm}:${ss}+09:00`;
+    }
+
+    function addDaysToYMD(ymdStr, addDays) {
+      const p = ymdStr.split('-').map(Number);
+      const d = new Date(p[0], p[1] - 1, p[2] + addDays);
+      return formatDateYMD(d);
+    }
+
+    function parseYMDToLocalDate(ymdStr) {
+      const p = ymdStr.split('-').map(Number);
+      return new Date(p[0], p[1] - 1, p[2]);
+    }
+
+    function extractHHMMFromISO(isoStr) {
+      if (!isoStr) return '';
+      const d = new Date(isoStr);
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function extractYMDFromISO(isoStr) {
+      if (!isoStr) return '';
+      const d = new Date(isoStr);
+      return formatDateYMD(d);
+    }
+
+    function getEventCoveredDateKeysFromApi(ev) {
+      const isAllDay = Boolean(ev.start && ev.start.date);
+      let startDay, endDay;
+      if (isAllDay) {
+        startDay = parseYMDToLocalDate(ev.start.date);
+        const rawEnd = parseYMDToLocalDate(ev.end.date);
+        endDay = new Date(rawEnd.getFullYear(), rawEnd.getMonth(), rawEnd.getDate() - 1);
+        if (endDay < startDay) endDay = new Date(startDay);
+      } else {
+        const sDate = new Date(ev.start.dateTime);
+        const eDate = new Date(ev.end.dateTime);
+        startDay = new Date(sDate.getFullYear(), sDate.getMonth(), sDate.getDate());
+        const adjEnd = new Date(Math.max(sDate.getTime(), eDate.getTime() - 1));
+        endDay = new Date(adjEnd.getFullYear(), adjEnd.getMonth(), adjEnd.getDate());
+      }
+      const keys = [];
+      const cur = new Date(startDay);
+      let guard = 0;
+      while (cur.getTime() <= endDay.getTime() && guard < 60) {
+        keys.push(formatDateYMD(cur));
+        cur.setDate(cur.getDate() + 1);
+        guard++;
+      }
+      return keys;
+    }
+
+    function buildCalendarEventEntryFromApi(ev, calendarId) {
+      const isAllDay = Boolean(ev.start && ev.start.date);
+      const title = ev.summary || '';
+      const dateInput = isAllDay ? ev.start.date : extractYMDFromISO(ev.start.dateTime);
+      const description = ev.description || '';
+
+      if (isAllDay) {
+        return {
+          id: ev.id,
+          calendarId: calendarId || 'primary',
+          title: title,
+          time: '',
+          startTime: '',
+          endTime: '',
+          dateInput: dateInput,
+          description: description,
+          isAllDay: true
+        };
+      }
+      const sStr = extractHHMMFromISO(ev.start.dateTime);
+      const eStr = extractHHMMFromISO(ev.end.dateTime);
+      const timeLabel = (sStr === eStr) ? sStr : `${sStr}〜${eStr}`;
+      return {
+        id: ev.id,
+        calendarId: calendarId || 'primary',
+        title: title,
+        time: timeLabel,
+        startTime: sStr,
+        endTime: eStr,
+        dateInput: dateInput,
+        description: description,
+        isAllDay: false
+      };
+    }
+
+    // =========================================================================
+    // Google Calendar API v3 データ取得・同期処理
+    // =========================================================================
+    async function fetchEventsPaged(calendarId, timeMinIso, timeMaxIso) {
+      let items = [];
+      let pageToken = '';
+      do {
+        const params = new URLSearchParams({
+          timeMin: timeMinIso,
+          timeMax: timeMaxIso,
+          singleEvents: 'true',
+          maxResults: '2500'
+        });
+        if (pageToken) params.set('pageToken', pageToken);
+        const res = await callGoogleCalendarApi(`/calendars/${encodeURIComponent(calendarId)}/events?${params.toString()}`);
+        if (res && Array.isArray(res.items)) {
+          items = items.concat(res.items);
+        }
+        pageToken = (res && res.nextPageToken) || '';
+      } while (pageToken);
+      return items;
+    }
+
+    async function fetchAllCalendarDataFromGoogle() {
+      const now = new Date();
+      const todayStartObj = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const todayStart = todayStartObj.getTime();
+      const startObj = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30);
+      const archiveCutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7).getTime();
+      const endObj = new Date(now.getFullYear() + 1, now.getMonth(), now.getDate() + 7);
+
+      const timeMinIso = formatDateTimeISO(startObj);
+      const timeMaxIso = formatDateTimeISO(endObj);
+
+      const [calListRes, holidayItems] = await Promise.all([
+        callGoogleCalendarApi('/users/me/calendarList'),
+        fetchEventsPaged(HOLIDAY_CALENDAR_ID, timeMinIso, timeMaxIso).catch(() => [])
+      ]);
+
+      const allCalEntries = (calListRes && calListRes.items) || [];
+      const primaryCalMeta = allCalEntries.find(c => c.primary) || { id: 'primary', summary: 'マイカレンダー' };
+      const primaryCalId = primaryCalMeta.id;
+
+      const calendars = [{
+        id: primaryCalId,
+        name: primaryCalMeta.summary || 'マイカレンダー',
+        isPrimary: true
+      }];
+
+      const subCalendars = allCalEntries.filter(c => !c.primary && c.id !== HOLIDAY_CALENDAR_ID);
+      subCalendars.forEach(c => {
+        calendars.push({
+          id: c.id,
+          name: c.summaryOverride || c.summary || '無題のカレンダー',
+          isPrimary: false
+        });
+      });
+
+      const [primaryEvents, ...subEventsArrays] = await Promise.all([
+        fetchEventsPaged('primary', timeMinIso, timeMaxIso),
+        ...subCalendars.map(c => fetchEventsPaged(c.id, timeMinIso, timeMaxIso).catch(() => []))
+      ]);
+
+      const holidays = {};
+      holidayItems.forEach(hev => {
+        if (hev.status === 'cancelled') return;
+        const hTitle = hev.summary || '';
+        if (!hTitle) return;
+        const covered = getEventCoveredDateKeysFromApi(hev);
+        covered.forEach(k => {
+          holidays[k] = hTitle;
+        });
+      });
+
+      const tasks = [];
+      const calendarEvents = {};
+      const directCalendarEvents = {};
+      const eventsByCalendar = {};
+      const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+
+      eventsByCalendar[primaryCalId] = {};
+      rawPrimaryEventsMap = {};
+
+      primaryEvents.forEach(ev => {
+        if (ev.status === 'cancelled') return;
+        rawPrimaryEventsMap[ev.id] = ev;
+
+        const color = String(ev.colorId || '');
+        let rawTitle = ev.summary || '';
+        const isAllDay = Boolean(ev.start && ev.start.date);
+        const startDate = isAllDay ? parseYMDToLocalDate(ev.start.date) : new Date(ev.start.dateTime);
+        const endDate = isAllDay ? parseYMDToLocalDate(ev.end.date) : new Date(ev.end.dateTime);
+        const startTs = startDate.getTime();
+        const endTs = endDate.getTime();
+        const dateInput = isAllDay ? ev.start.date : extractYMDFromISO(ev.start.dateTime);
+
+        const isCompleted = (color === COLOR_GRAPHITE);
+        const isActive    = (color === COLOR_PEACOCK);
+        const isDeleted   = (color === COLOR_FLAMINGO && rawTitle.startsWith(DELETED_PREFIX));
+        const isAppGrape  = (color === COLOR_GRAPE);
+        const isFromApp   = (isActive || isCompleted || isDeleted || isAppGrape);
+
+        if (isAllDay && !isDeleted && rawTitle.includes('休日')) {
+          const hKeys = getEventCoveredDateKeysFromApi(ev);
+          hKeys.forEach(k => {
+            if (!holidays[k]) holidays[k] = rawTitle;
+          });
+        }
+
+        if (!isDeleted && endTs > startObj.getTime() && startTs < endObj.getTime() && rawTitle) {
+          const coveredKeys = getEventCoveredDateKeysFromApi(ev);
+          const evEntry = buildCalendarEventEntryFromApi(ev, 'primary');
+          coveredKeys.forEach(dayKey => {
+            if (!calendarEvents[dayKey]) calendarEvents[dayKey] = [];
+            calendarEvents[dayKey].push(evEntry);
+
+            if (!eventsByCalendar[primaryCalId][dayKey]) eventsByCalendar[primaryCalId][dayKey] = [];
+            eventsByCalendar[primaryCalId][dayKey].push(evEntry);
+
+            if (!isFromApp) {
+              if (!directCalendarEvents[dayKey]) directCalendarEvents[dayKey] = [];
+              directCalendarEvents[dayKey].push(evEntry);
+            }
+          });
+        }
+
+        if (!isActive && !isCompleted && !isDeleted) return;
+        if ((isCompleted || isDeleted) && startTs < archiveCutoff) return;
+
+        const localDayObj = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+        const dayOfWeek = weekdays[localDayObj.getDay()];
+        const dayTimestamp = localDayObj.getTime();
+
+        const mm = String(localDayObj.getMonth() + 1).padStart(2, '0');
+        const dd = String(localDayObj.getDate()).padStart(2, '0');
+        const timeStr = isAllDay ? '' : extractHHMMFromISO(ev.start.dateTime);
+        const endTimeStr = isAllDay ? '' : extractHHMMFromISO(ev.end.dateTime);
+
+        if (isDeleted) {
+          rawTitle = rawTitle.slice(DELETED_PREFIX.length);
+        }
+
+        tasks.push({
+          id: ev.id,
+          calendarId: 'primary',
+          title: rawTitle,
+          description: ev.description || '',
+          dateLabel: `${mm}/${dd} (${dayOfWeek})`,
+          dateInput: dateInput,
+          time: timeStr,
+          endTime: endTimeStr,
+          isCompleted: isCompleted,
+          isDeleted: isDeleted,
+          isOverdue: isActive && (dayTimestamp < todayStart),
+          timestamp: startTs
+        });
+      });
+
+      tasks.sort((a, b) => a.timestamp - b.timestamp);
+
+      subCalendars.forEach((c, idx) => {
+        const cId = c.id;
+        eventsByCalendar[cId] = {};
+        const subEvs = subEventsArrays[idx] || [];
+        subEvs.forEach(sev => {
+          if (sev.status === 'cancelled') return;
+          const sTitle = sev.summary || '';
+          if (!sTitle) return;
+          const coveredKeys = getEventCoveredDateKeysFromApi(sev);
+          const evEntry = buildCalendarEventEntryFromApi(sev, cId);
+          coveredKeys.forEach(sKey => {
+            if (!eventsByCalendar[cId][sKey]) eventsByCalendar[cId][sKey] = [];
+            eventsByCalendar[cId][sKey].push(evEntry);
+          });
+        });
+      });
+
+      lastSyncTime = Date.now();
+      return {
+        tasks,
+        holidays,
+        calendars,
+        calendarEvents,
+        directCalendarEvents,
+        eventsByCalendar
+      };
+    }
+
+    function applyApiResponseData(data) {
+      currentHolidaysMap = data.holidays;
+      currentCalendarsList = data.calendars;
+      currentCalEventsMap = data.calendarEvents;
+      currentDirectCalEventsMap = data.directCalendarEvents;
+      currentEventsByCalendar = data.eventsByCalendar;
+      populateCalendarTargetSelect();
+      renderWeekCalendar();
+      renderTasks(data.tasks);
+
+      const dayModal = document.getElementById('dayEventsModal');
+      if (dayModal && dayModal.classList.contains('open') && currentDayDetailDateKey) {
+        renderDayEventsModalContent(currentDayDetailDateKey);
+      }
+    }
+
+    async function reloadTasks(isSilent) {
+      try {
+        const data = await fetchAllCalendarDataFromGoogle();
+        applyApiResponseData(data);
+        checkInputHolidayWarning();
+      } catch (err) {
+        if (!isSilent) {
+          handleError(err);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 入力パーサー＆タスク作成・更新・削除・先送り（Calendar API v3）
+    // =========================================================================
+    function toHalfWidth(str) {
+      return str
+        .replace(/[！-～]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+        .replace(/ /g, ' ')
+        .replace(/ー|―|‐/g, '-');
+    }
+
+    function parseTimePart(rawPart) {
+      const normalized = toHalfWidth(rawPart);
+
+      if (normalized === '午前') {
+        return { hour: 8, minute: 30, durationMinutes: 180 }; // 8:30〜11:30
+      }
+      if (normalized === '午後') {
+        return { hour: 13, minute: 0, durationMinutes: 240 }; // 13:00〜17:00
+      }
+
+      let match = normalized.match(/^(\d{1,2}):(\d{2})$/);
+      if (match) {
+        const h = parseInt(match[1], 10);
+        const m = parseInt(match[2], 10);
+        if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+          return { hour: h, minute: m, durationMinutes: 30 };
+        }
+      }
+
+      match = normalized.match(/^(\d{1,2})時(?:(半)|(\d{1,2})分?)?$/);
+      if (match) {
+        const h = parseInt(match[1], 10);
+        let m = 0;
+        if (match[2] === '半') {
+          m = 30;
+        } else if (match[3]) {
+          m = parseInt(match[3], 10);
+        }
+        if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+          return { hour: h, minute: m, durationMinutes: 30 };
+        }
+      }
+      return null;
+    }
+
+    function parseInput(text) {
+      const trimmed = text.trim();
+      const isGrape = /^[＠@]/.test(trimmed);
+      const cleaned = trimmed.replace(/^[＠@][\s ]*/, '');
+
+      const parts = cleaned.split(/[\s ]+/);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      if (parts.length === 1) {
+        return { title: parts[0], date: today, hasTime: false, durationMinutes: 30, isGrape: isGrape, avoidHoliday: false };
+      }
+
+      let timeObj = null;
+      let avoidHoliday = false;
+
+      const lastRaw = toHalfWidth(parts[parts.length - 1]);
+      const lastWithoutBang = lastRaw.replace(/!$/, '');
+      const parsedTime = parseTimePart(lastWithoutBang);
+      if (parsedTime) {
+        timeObj = parsedTime;
+        if (lastRaw.endsWith('!')) {
+          avoidHoliday = true;
+        }
+        parts.pop();
+      }
+
+      let targetDate = new Date(today);
+      if (parts.length >= 2) {
+        const condRaw = toHalfWidth(parts[parts.length - 1]);
+        const hasBang = condRaw.endsWith('!');
+        const condPartNormalized = condRaw.replace(/!$/, '');
+        
+        if (/^\d+$/.test(condPartNormalized)) {
+          const days = parseInt(condPartNormalized, 10);
+          targetDate.setDate(today.getDate() + days);
+          if (hasBang) avoidHoliday = true;
+          parts.pop();
+        } else {
+          const dateMatch = condPartNormalized.match(/^(?:(\d{4})[\/\-])?(\d{1,2})[\/\-](\d{1,2})$/);
+          if (dateMatch) {
+            const year = dateMatch[1] ? parseInt(dateMatch[1], 10) : today.getFullYear();
+            const month = parseInt(dateMatch[2], 10) - 1;
+            const day = parseInt(dateMatch[3], 10);
+            
+            targetDate = new Date(year, month, day);
+            if (!dateMatch[1] && targetDate < today) {
+              targetDate.setFullYear(year + 1);
+            }
+            if (hasBang) avoidHoliday = true;
+            parts.pop();
+          }
+        }
+      }
+
+      const hasTime = timeObj !== null;
+      let durationMinutes = 30;
+      if (hasTime) {
+        targetDate.setHours(timeObj.hour, timeObj.minute, 0, 0);
+        durationMinutes = timeObj.durationMinutes || 30;
+      }
+
+      const title = parts.join(' ');
+      return {
+        title: title,
+        date: targetDate,
+        hasTime: hasTime,
+        durationMinutes: durationMinutes,
+        isGrape: isGrape,
+        avoidHoliday: avoidHoliday
+      };
+    }
+
+    function isOffDayLocal(dateObj) {
+      const dow = dateObj.getDay();
+      if (dow === 0 || dow === 6) return true;
+      const key = formatDateYMD(dateObj);
+      return Boolean(currentHolidaysMap && currentHolidaysMap[key]);
+    }
+
+    async function submitTask() {
+      const input = document.getElementById('taskInput');
+      const btn = document.getElementById('addBtn');
+      const val = input.value.trim();
+      if (!val) return;
+
+      input.value = '';
+      checkInputHolidayWarning();
+      closeInputMiniCal();
+      input.disabled = true;
+      btn.disabled = true;
+      btn.textContent = '送信中...';
+
+      try {
+        const entries = val.split(/[、,]/).map(s => s.trim()).filter(s => s.length > 0);
+        for (const entry of entries) {
+          const parsed = parseInput(entry);
+          let targetDate = new Date(parsed.date);
+
+          if (parsed.avoidHoliday) {
+            let guard = 0;
+            while (guard < 14 && isOffDayLocal(targetDate)) {
+              targetDate.setDate(targetDate.getDate() - 1);
+              guard++;
+            }
+          }
+
+          const body = {
+            summary: parsed.title,
+            colorId: parsed.isGrape ? COLOR_GRAPE : COLOR_PEACOCK
+          };
+
+          if (parsed.hasTime) {
+            const endDate = new Date(targetDate.getTime() + (parsed.durationMinutes || 30) * 60 * 1000);
+            body.start = { dateTime: formatDateTimeISO(targetDate), timeZone: 'Asia/Tokyo' };
+            body.end   = { dateTime: formatDateTimeISO(endDate), timeZone: 'Asia/Tokyo' };
+          } else {
+            const startYMD = formatDateYMD(targetDate);
+            body.start = { date: startYMD };
+            body.end   = { date: addDaysToYMD(startYMD, 1) };
+          }
+
+          await callGoogleCalendarApi('/calendars/primary/events', 'POST', body);
+        }
+
+        const data = await fetchAllCalendarDataFromGoogle();
+        applyApiResponseData(data);
+        if (currentTab !== 'active') {
+          switchTab('active');
+        }
+      } catch (err) {
+        handleError(err);
+      } finally {
+        input.disabled = false;
+        btn.disabled = false;
+        btn.textContent = '追加';
+      }
+    }
+
+    async function toggleTask(id, el) {
+      el.closest('.task-item').style.opacity = '0.35';
+      const isComplete = el.checked;
+      try {
+        const ev = rawPrimaryEventsMap[id] || await callGoogleCalendarApi(`/calendars/primary/events/${encodeURIComponent(id)}`);
+        let title = ev.summary || '';
+        if (title.startsWith(DELETED_PREFIX)) {
+          title = title.slice(DELETED_PREFIX.length);
+        }
+        await callGoogleCalendarApi(`/calendars/primary/events/${encodeURIComponent(id)}`, 'PATCH', {
+          summary: title,
+          colorId: isComplete ? COLOR_GRAPHITE : COLOR_PEACOCK
+        });
+        const data = await fetchAllCalendarDataFromGoogle();
+        applyApiResponseData(data);
+      } catch (err) {
+        handleError(err);
+      }
+    }
+
+    async function postponeTask(id, el) {
+      el.closest('.task-item').style.opacity = '0.35';
+      try {
+        const ev = rawPrimaryEventsMap[id] || await callGoogleCalendarApi(`/calendars/primary/events/${encodeURIComponent(id)}`);
+        const now = new Date();
+        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const isAllDay = Boolean(ev.start && ev.start.date);
+
+        if (isAllDay) {
+          const origStart = parseYMDToLocalDate(ev.start.date);
+          const baseDate = origStart < todayStart ? todayStart : origStart;
+          const newDate = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + 1);
+
+          if (skipHolidaysOnPostpone) {
+            let guard = 0;
+            while (guard < 14 && isOffDayLocal(newDate)) {
+              newDate.setDate(newDate.getDate() + 1);
+              guard++;
+            }
+          }
+          const newYMD = formatDateYMD(newDate);
+          await callGoogleCalendarApi(`/calendars/primary/events/${encodeURIComponent(id)}`, 'PATCH', {
+            start: { date: newYMD },
+            end:   { date: addDaysToYMD(newYMD, 1) }
+          });
+        } else {
+          const origStart = new Date(ev.start.dateTime);
+          const origEnd   = new Date(ev.end.dateTime);
+          const durationMs = origEnd.getTime() - origStart.getTime();
+
+          const origDayOnly = new Date(origStart.getFullYear(), origStart.getMonth(), origStart.getDate());
+          const baseDay = origDayOnly < todayStart ? todayStart : origDayOnly;
+          const newStart = new Date(
+            baseDay.getFullYear(),
+            baseDay.getMonth(),
+            baseDay.getDate() + 1,
+            origStart.getHours(),
+            origStart.getMinutes(),
+            0
+          );
+
+          if (skipHolidaysOnPostpone) {
+            let guard = 0;
+            while (guard < 14 && isOffDayLocal(newStart)) {
+              newStart.setDate(newStart.getDate() + 1);
+              guard++;
+            }
+          }
+          const newEnd = new Date(newStart.getTime() + durationMs);
+          await callGoogleCalendarApi(`/calendars/primary/events/${encodeURIComponent(id)}`, 'PATCH', {
+            start: { dateTime: formatDateTimeISO(newStart), timeZone: 'Asia/Tokyo' },
+            end:   { dateTime: formatDateTimeISO(newEnd), timeZone: 'Asia/Tokyo' }
+          });
+        }
+
+        const data = await fetchAllCalendarDataFromGoogle();
+        applyApiResponseData(data);
+      } catch (err) {
+        handleError(err);
+      }
+    }
+
+    async function moveAllOverdueToToday(count, btnEl) {
+      if (!confirm(`期限切れのタスク（${count}件）をすべて「今日」へ移動しますか？`)) {
+        return;
+      }
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = '移動中...';
+      }
+      try {
+        const now = new Date();
+        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const todayYMD = formatDateYMD(todayStart);
+        const overdueItems = latestTasksList.filter(t => !t.isCompleted && !t.isDeleted && t.isOverdue);
+
+        for (const t of overdueItems) {
+          const ev = rawPrimaryEventsMap[t.id];
+          if (!ev) continue;
+          const isAllDay = Boolean(ev.start && ev.start.date);
+          if (isAllDay) {
+            await callGoogleCalendarApi(`/calendars/primary/events/${encodeURIComponent(t.id)}`, 'PATCH', {
+              start: { date: todayYMD },
+              end:   { date: addDaysToYMD(todayYMD, 1) }
+            });
+          } else {
+            const origStart = new Date(ev.start.dateTime);
+            const origEnd   = new Date(ev.end.dateTime);
+            const durationMs = origEnd.getTime() - origStart.getTime();
+            const newStart = new Date(
+              todayStart.getFullYear(),
+              todayStart.getMonth(),
+              todayStart.getDate(),
+              origStart.getHours(),
+              origStart.getMinutes(),
+              0
+            );
+            const newEnd = new Date(newStart.getTime() + durationMs);
+            await callGoogleCalendarApi(`/calendars/primary/events/${encodeURIComponent(t.id)}`, 'PATCH', {
+              start: { dateTime: formatDateTimeISO(newStart), timeZone: 'Asia/Tokyo' },
+              end:   { dateTime: formatDateTimeISO(newEnd), timeZone: 'Asia/Tokyo' }
+            });
+          }
+        }
+
+        const data = await fetchAllCalendarDataFromGoogle();
+        applyApiResponseData(data);
+      } catch (err) {
+        handleError(err);
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = 'すべて今日へ移動';
+        }
+      }
+    }
+
+    async function deleteTask(id, el) {
+      el.closest('.task-item').style.opacity = '0.35';
+      try {
+        const ev = rawPrimaryEventsMap[id] || await callGoogleCalendarApi(`/calendars/primary/events/${encodeURIComponent(id)}`);
+        const title = ev.summary || '';
+        const newTitle = title.startsWith(DELETED_PREFIX) ? title : (DELETED_PREFIX + title);
+        await callGoogleCalendarApi(`/calendars/primary/events/${encodeURIComponent(id)}`, 'PATCH', {
+          summary: newTitle,
+          colorId: COLOR_FLAMINGO
+        });
+        const data = await fetchAllCalendarDataFromGoogle();
+        applyApiResponseData(data);
+      } catch (err) {
+        handleError(err);
+      }
+    }
+
+    async function restoreTask(id, el) {
+      el.closest('.task-item').style.opacity = '0.35';
+      try {
+        const ev = rawPrimaryEventsMap[id] || await callGoogleCalendarApi(`/calendars/primary/events/${encodeURIComponent(id)}`);
+        let title = ev.summary || '';
+        if (title.startsWith(DELETED_PREFIX)) {
+          title = title.slice(DELETED_PREFIX.length);
+        }
+        await callGoogleCalendarApi(`/calendars/primary/events/${encodeURIComponent(id)}`, 'PATCH', {
+          summary: title,
+          colorId: COLOR_PEACOCK
+        });
+        const data = await fetchAllCalendarDataFromGoogle();
+        applyApiResponseData(data);
+      } catch (err) {
+        handleError(err);
+      }
+    }
+
+    async function permanentDeleteTask(id, title, el) {
+      if (!confirm(`「${title}」をGoogleカレンダーから完全に削除しますか？（元に戻せません）`)) {
+        return;
+      }
+      el.closest('.task-item').style.opacity = '0.35';
+      try {
+        await callGoogleCalendarApi(`/calendars/primary/events/${encodeURIComponent(id)}`, 'DELETE');
+        const data = await fetchAllCalendarDataFromGoogle();
+        applyApiResponseData(data);
+      } catch (err) {
+        handleError(err);
+      }
+    }
+
+    async function emptyTrashTasks(count, btnEl) {
+      if (!confirm(`削除済みのタスク（${count}件）をすべてGoogleカレンダーから完全に削除しますか？（元に戻せません）`)) {
+        return;
+      }
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = '削除中...';
+      }
+      try {
+        const trashed = latestTasksList.filter(t => t.isDeleted);
+        for (const t of trashed) {
+          await callGoogleCalendarApi(`/calendars/primary/events/${encodeURIComponent(t.id)}`, 'DELETE');
+        }
+        const data = await fetchAllCalendarDataFromGoogle();
+        applyApiResponseData(data);
+      } catch (err) {
+        handleError(err);
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = 'ゴミ箱を空にする';
+        }
+      }
+    }
+
+    async function saveTaskEdit() {
+      const id = document.getElementById('editTaskId').value;
+      const calendarId = document.getElementById('editCalendarId').value || 'primary';
+      let title = document.getElementById('editTitle').value.trim();
+      const dateStr = document.getElementById('editDate').value;
+      const timeStr = document.getElementById('editTime').value;
+      const hasEndTime = document.getElementById('editHasEndTime').checked;
+      const endTimeStr = (timeStr && hasEndTime) ? document.getElementById('editEndTime').value : '';
+      const description = document.getElementById('editDescription').value;
+      const saveBtn = document.getElementById('saveEditBtn');
+
+      if (!title) {
+        alert('タイトルを入力してください');
+        return;
+      }
+      if (!dateStr) {
+        alert('日付を選択してください');
+        return;
+      }
+      if (timeStr && hasEndTime && !endTimeStr) {
+        alert('終了時刻を入力してください');
+        return;
+      }
+
+      saveBtn.disabled = true;
+      saveBtn.textContent = '保存中...';
+
+      try {
+        const ev = (calendarId === 'primary' && rawPrimaryEventsMap[id])
+          ? rawPrimaryEventsMap[id]
+          : await callGoogleCalendarApi(`/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(id)}`);
+
+        const currentColor = String(ev.colorId || '');
+        const origTitle = ev.summary || '';
+        if (currentColor === COLOR_FLAMINGO && origTitle.startsWith(DELETED_PREFIX) && !title.startsWith(DELETED_PREFIX)) {
+          title = DELETED_PREFIX + title;
+        }
+
+        const wasAllDay = Boolean(ev.start && ev.start.date);
+        const dateParts = dateStr.split('-').map(Number);
+        const year = dateParts[0];
+        const month = dateParts[1] - 1;
+        const day = dateParts[2];
+
+        const patchBody = {
+          summary: title,
+          description: description
+        };
+
+        if (timeStr) {
+          const tParts = timeStr.split(':').map(Number);
+          const startDate = new Date(year, month, day, tParts[0], tParts[1], 0);
+          let endDate;
+          if (endTimeStr) {
+            const eParts = endTimeStr.split(':').map(Number);
+            endDate = new Date(year, month, day, eParts[0], eParts[1], 0);
+            if (endDate.getTime() <= startDate.getTime()) {
+              endDate.setDate(endDate.getDate() + 1);
+            }
+          } else {
+            let durationMs = 30 * 60 * 1000;
+            if (!wasAllDay && ev.start.dateTime && ev.end.dateTime) {
+              const origDiff = new Date(ev.end.dateTime).getTime() - new Date(ev.start.dateTime).getTime();
+              if (origDiff > 0) durationMs = origDiff;
+            }
+            endDate = new Date(startDate.getTime() + durationMs);
+          }
+
+          patchBody.start = { dateTime: formatDateTimeISO(startDate), timeZone: 'Asia/Tokyo', date: null };
+          patchBody.end   = { dateTime: formatDateTimeISO(endDate), timeZone: 'Asia/Tokyo', date: null };
+        } else {
+          patchBody.start = { date: dateStr, dateTime: null };
+          patchBody.end   = { date: addDaysToYMD(dateStr, 1), dateTime: null };
+        }
+
+        await callGoogleCalendarApi(
+          `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(id)}`,
+          'PATCH',
+          patchBody
+        );
+
+        closeEditModal();
+        const data = await fetchAllCalendarDataFromGoogle();
+        applyApiResponseData(data);
+      } catch (err) {
+        handleError(err);
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = '保存';
+      }
     }
 
     // =========================================================================
@@ -1329,7 +2399,6 @@
       }
     }
 
-    // 画面内の「閉じる」「キャンセル」ボタンから閉じるとき用（history.backで履歴も1段戻す）
     function requestCloseTopOverlay(layerName) {
       const idx = modalStack.indexOf(layerName);
       if (idx === -1) {
@@ -1344,7 +2413,6 @@
       }
     }
 
-    // 他のモーダルを開く前に、裏に不要な入力ミニカレンダーだけ残っていればDOM上のみ掃除する
     function clearInputMiniCalSilently() {
       const idx = modalStack.indexOf('inputMiniCal');
       if (idx !== -1) {
@@ -1360,6 +2428,9 @@
       }
     });
 
+    // =========================================================================
+    // 初期化・UI制御・描画ロジック
+    // =========================================================================
     function getEvEntryTitle(entry) {
       if (!entry) return '';
       return (typeof entry === 'string') ? entry : (entry.title || '');
@@ -1384,33 +2455,22 @@
       localStorage.setItem(STORAGE_KEY_COLOR_RULES, JSON.stringify(calColorRules));
     }
 
-    function getApiConfig() {
-      return {
-        url: (localStorage.getItem(STORAGE_KEY_URL) || '').trim(),
-        token: (localStorage.getItem(STORAGE_KEY_TOKEN) || '').trim()
-      };
-    }
-
-    function hasApiConfig() {
-      const cfg = getApiConfig();
-      return Boolean(cfg.url && cfg.token);
-    }
-
     window.onload = () => {
       updateSkipToggleUI();
       populateCalendarTargetSelect();
       renderWeekCalendar();
+      initGoogleAuth();
 
-      if (!hasApiConfig()) {
-        showUnconfiguredMessage();
-        openSettingsModal();
+      const exp = Number(localStorage.getItem(STORAGE_KEY_TOKEN_EXP) || '0');
+      if (!googleAccessToken || Date.now() >= exp - 60000) {
+        showLoginOverlay();
       } else {
         reloadTasks(false);
       }
     };
 
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && hasApiConfig()) {
+      if (document.visibilityState === 'visible' && googleAccessToken) {
         const now = Date.now();
         if (now - lastSyncTime > 3000) {
           reloadTasks(true);
@@ -1445,19 +2505,6 @@
 
     function closeInputMiniCal() {
       requestCloseTopOverlay('inputMiniCal');
-    }
-
-    function showUnconfiguredMessage() {
-      const paneActive = document.getElementById('paneActive');
-      if (paneActive) {
-        paneActive.innerHTML = `
-          <div class="status-msg">
-            API接続設定が未完了です。<br>
-            右上の「⚙」または下のボタンからGASのURLと合言葉を設定してください。<br>
-            <button type="button" class="setup-open-btn" onclick="openSettingsModal()">接続設定を開く</button>
-          </div>
-        `;
-      }
     }
 
     function changeTaskSortOrder() {
@@ -1572,9 +2619,10 @@
 
     function openSettingsModal() {
       clearInputMiniCalSilently();
-      const cfg = getApiConfig();
-      document.getElementById('settingGasUrl').value = cfg.url;
-      document.getElementById('settingSecretToken').value = cfg.token;
+      const emailEl = document.getElementById('settingAccountEmail');
+      if (emailEl) {
+        emailEl.textContent = localStorage.getItem(STORAGE_KEY_USER_EMAIL) || 'ログイン済み';
+      }
       const sortSel = document.getElementById('settingSortOrder');
       if (sortSel) sortSel.value = taskSortOrder;
       populateCalendarTargetSelect();
@@ -1596,45 +2644,6 @@
       }
     }
 
-    function saveApiSettings() {
-      const url = document.getElementById('settingGasUrl').value.trim();
-      const token = document.getElementById('settingSecretToken').value.trim();
-
-      if (!url || !url.startsWith('https://script.google.com/')) {
-        alert('正しいGASのウェブアプリURL（https://script.google.com/...）を入力してください');
-        return;
-      }
-      if (!token) {
-        alert('合言葉（SECRET_TOKEN）を入力してください');
-        return;
-      }
-
-      localStorage.setItem(STORAGE_KEY_URL, url);
-      localStorage.setItem(STORAGE_KEY_TOKEN, token);
-      closeSettingsModal();
-
-      const paneActive = document.getElementById('paneActive');
-      if (paneActive) {
-        paneActive.innerHTML = '<p class="status-msg">読み込み中...</p>';
-      }
-      reloadTasks(false);
-    }
-
-    function clearApiSettings() {
-      if (!confirm('この端末に保存されているGASのURLと合言葉を消去しますか？')) {
-        return;
-      }
-      localStorage.removeItem(STORAGE_KEY_URL);
-      localStorage.removeItem(STORAGE_KEY_TOKEN);
-      document.getElementById('settingGasUrl').value = '';
-      document.getElementById('settingSecretToken').value = '';
-      latestTasksList = [];
-      currentTasksMap = {};
-      renderTasks([]);
-      showUnconfiguredMessage();
-    }
-
-    // 日付予定詳細モーダルの中身を描画・更新するヘルパー
     function renderDayEventsModalContent(dateKey) {
       const parts = dateKey.split('-');
       if (parts.length !== 3) return;
@@ -1694,23 +2703,27 @@
       const directList = (currentDirectCalEventsMap && currentDirectCalEventsMap[dateKey]) || [];
 
       directList.forEach(ev => {
-        if (typeof ev === 'string') {
-          dayDetailEditableItems.push({
-            id: '',
-            calendarId: '',
-            sourceLabel: '📅 マイカレンダー（直接記入）',
-            title: ev,
-            time: '終日',
-            startTime: '',
-            endTime: '',
-            dateInput: dateKey,
-            description: ''
-          });
-        } else {
+        dayDetailEditableItems.push({
+          id: ev.id || '',
+          calendarId: ev.calendarId || 'primary',
+          sourceLabel: '📅 マイカレンダー（直接記入）',
+          title: ev.title || '',
+          time: ev.time || '終日',
+          startTime: ev.startTime || '',
+          endTime: ev.endTime || '',
+          dateInput: ev.dateInput || dateKey,
+          description: ev.description || ''
+        });
+      });
+
+      (currentCalendarsList || []).forEach(cal => {
+        if (cal.isPrimary) return;
+        const evs = (currentEventsByCalendar && currentEventsByCalendar[cal.id] && currentEventsByCalendar[cal.id][dateKey]) || [];
+        evs.forEach(ev => {
           dayDetailEditableItems.push({
             id: ev.id || '',
-            calendarId: ev.calendarId || '',
-            sourceLabel: '📅 マイカレンダー（直接記入）',
+            calendarId: ev.calendarId || cal.id,
+            sourceLabel: `📅 ${cal.name}`,
             title: ev.title || '',
             time: ev.time || '終日',
             startTime: ev.startTime || '',
@@ -1718,38 +2731,6 @@
             dateInput: ev.dateInput || dateKey,
             description: ev.description || ''
           });
-        }
-      });
-
-      (currentCalendarsList || []).forEach(cal => {
-        if (cal.isPrimary) return;
-        const evs = (currentEventsByCalendar && currentEventsByCalendar[cal.id] && currentEventsByCalendar[cal.id][dateKey]) || [];
-        evs.forEach(ev => {
-          if (typeof ev === 'string') {
-            dayDetailEditableItems.push({
-              id: '',
-              calendarId: cal.id,
-              sourceLabel: `📅 ${cal.name}`,
-              title: ev,
-              time: '終日',
-              startTime: '',
-              endTime: '',
-              dateInput: dateKey,
-              description: ''
-            });
-          } else {
-            dayDetailEditableItems.push({
-              id: ev.id || '',
-              calendarId: ev.calendarId || cal.id,
-              sourceLabel: `📅 ${cal.name}`,
-              title: ev.title || '',
-              time: ev.time || '終日',
-              startTime: ev.startTime || '',
-              endTime: ev.endTime || '',
-              dateInput: ev.dateInput || dateKey,
-              description: ev.description || ''
-            });
-          }
         });
       });
 
@@ -1809,7 +2790,6 @@
       }
     }
 
-    // 詳細モーダル内の予定をタップして編集モーダルを上に重ねて開く（戻る操作で1個前の詳細モーダルへ戻れるようにする）
     function openCalendarEventEditModal(idx) {
       const evItem = dayDetailEditableItems[idx];
       if (!evItem || !evItem.id) return;
@@ -1818,7 +2798,7 @@
       if (titleHeader) titleHeader.textContent = '予定の編集';
 
       document.getElementById('editTaskId').value = evItem.id;
-      document.getElementById('editCalendarId').value = evItem.calendarId || '';
+      document.getElementById('editCalendarId').value = evItem.calendarId || 'primary';
       document.getElementById('editTitle').value = evItem.title;
       document.getElementById('editDate').value = evItem.dateInput || '';
       document.getElementById('editDescription').value = evItem.description || '';
@@ -1908,199 +2888,6 @@
       }
     }
 
-    async function callGasApi(payload) {
-      const cfg = getApiConfig();
-      if (!cfg.url || !cfg.token) {
-        openSettingsModal();
-        throw new Error('API接続設定が未入力です');
-      }
-
-      const response = await fetch(cfg.url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'text/plain;charset=utf-8'
-        },
-        body: JSON.stringify({ ...payload, token: cfg.token })
-      });
-      const json = await response.json();
-      if (json.status !== 'ok') {
-        throw new Error(json.message || 'サーバーエラー');
-      }
-      lastSyncTime = Date.now();
-      return {
-        tasks: json.tasks || [],
-        holidays: json.holidays || {},
-        calendars: json.calendars || [],
-        calendarEvents: json.calendarEvents || {},
-        directCalendarEvents: json.directCalendarEvents || {},
-        eventsByCalendar: json.eventsByCalendar || {}
-      };
-    }
-
-    function applyApiResponseData(data) {
-      currentHolidaysMap = data.holidays;
-      currentCalendarsList = data.calendars;
-      currentCalEventsMap = data.calendarEvents;
-      currentDirectCalEventsMap = data.directCalendarEvents;
-      currentEventsByCalendar = data.eventsByCalendar;
-      populateCalendarTargetSelect();
-      renderWeekCalendar();
-      renderTasks(data.tasks);
-
-      // 日付詳細モーダルが裏で開いている場合は最新データで表示を更新
-      const dayModal = document.getElementById('dayEventsModal');
-      if (dayModal && dayModal.classList.contains('open') && currentDayDetailDateKey) {
-        renderDayEventsModalContent(currentDayDetailDateKey);
-      }
-    }
-
-    async function reloadTasks(isSilent) {
-      if (!hasApiConfig()) {
-        if (!isSilent) openSettingsModal();
-        return;
-      }
-      try {
-        const data = await callGasApi({ action: 'get' });
-        applyApiResponseData(data);
-        checkInputHolidayWarning();
-      } catch (err) {
-        if (!isSilent) {
-          handleError(err);
-        }
-      }
-    }
-
-    async function submitTask() {
-      if (!hasApiConfig()) {
-        openSettingsModal();
-        return;
-      }
-      const input = document.getElementById('taskInput');
-      const btn = document.getElementById('addBtn');
-      const val = input.value.trim();
-      if (!val) return;
-
-      input.value = '';
-      checkInputHolidayWarning();
-      closeInputMiniCal();
-      input.disabled = true;
-      btn.disabled = true;
-      btn.textContent = '送信中...';
-
-      try {
-        const data = await callGasApi({ action: 'add', text: val });
-        applyApiResponseData(data);
-        if (currentTab !== 'active') {
-          switchTab('active');
-        }
-      } catch (err) {
-        handleError(err);
-      } finally {
-        input.disabled = false;
-        btn.disabled = false;
-        btn.textContent = '追加';
-      }
-    }
-
-    async function toggleTask(id, el) {
-      el.closest('.task-item').style.opacity = '0.35';
-      const action = el.checked ? 'complete' : 'uncomplete';
-      try {
-        const data = await callGasApi({ action: action, id: id });
-        applyApiResponseData(data);
-      } catch (err) {
-        handleError(err);
-      }
-    }
-
-    async function postponeTask(id, el) {
-      el.closest('.task-item').style.opacity = '0.35';
-      try {
-        const data = await callGasApi({
-          action: 'postpone',
-          id: id,
-          days: 1,
-          skipHolidays: skipHolidaysOnPostpone
-        });
-        applyApiResponseData(data);
-      } catch (err) {
-        handleError(err);
-      }
-    }
-
-    async function moveAllOverdueToToday(count, btnEl) {
-      if (!confirm(`期限切れのタスク（${count}件）をすべて「今日」へ移動しますか？`)) {
-        return;
-      }
-      if (btnEl) {
-        btnEl.disabled = true;
-        btnEl.textContent = '移動中...';
-      }
-      try {
-        const data = await callGasApi({ action: 'moveOverdueToday' });
-        applyApiResponseData(data);
-      } catch (err) {
-        handleError(err);
-        if (btnEl) {
-          btnEl.disabled = false;
-          btnEl.textContent = 'すべて今日へ移動';
-        }
-      }
-    }
-
-    async function deleteTask(id, el) {
-      el.closest('.task-item').style.opacity = '0.35';
-      try {
-        const data = await callGasApi({ action: 'delete', id: id });
-        applyApiResponseData(data);
-      } catch (err) {
-        handleError(err);
-      }
-    }
-
-    async function restoreTask(id, el) {
-      el.closest('.task-item').style.opacity = '0.35';
-      try {
-        const data = await callGasApi({ action: 'restore', id: id });
-        applyApiResponseData(data);
-      } catch (err) {
-        handleError(err);
-      }
-    }
-
-    async function permanentDeleteTask(id, title, el) {
-      if (!confirm(`「${title}」をGoogleカレンダーから完全に削除しますか？（元に戻せません）`)) {
-        return;
-      }
-      el.closest('.task-item').style.opacity = '0.35';
-      try {
-        const data = await callGasApi({ action: 'permanentDelete', id: id });
-        applyApiResponseData(data);
-      } catch (err) {
-        handleError(err);
-      }
-    }
-
-    async function emptyTrashTasks(count, btnEl) {
-      if (!confirm(`削除済みのタスク（${count}件）をすべてGoogleカレンダーから完全に削除しますか？（元に戻せません）`)) {
-        return;
-      }
-      if (btnEl) {
-        btnEl.disabled = true;
-        btnEl.textContent = '削除中...';
-      }
-      try {
-        const data = await callGasApi({ action: 'emptyTrash' });
-        applyApiResponseData(data);
-      } catch (err) {
-        handleError(err);
-        if (btnEl) {
-          btnEl.disabled = false;
-          btnEl.textContent = 'ゴミ箱を空にする';
-        }
-      }
-    }
-
     function checkInputHolidayWarning() {
       const input = document.getElementById('taskInput');
       const warnEl = document.getElementById('inputWarning');
@@ -2171,10 +2958,7 @@
       }
 
       const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
-      const yyyy = targetDate.getFullYear();
-      const mm = String(targetDate.getMonth() + 1).padStart(2, '0');
-      const dd = String(targetDate.getDate()).padStart(2, '0');
-      const key = `${yyyy}-${mm}-${dd}`;
+      const key = formatDateYMD(targetDate);
       const dow = targetDate.getDay();
       const holidayName = currentHolidaysMap[key] || '';
       const shortLabel = `${targetDate.getMonth() + 1}/${targetDate.getDate()} (${weekdays[dow]})`;
@@ -2184,7 +2968,7 @@
         if (avoidHoliday) {
           const shifted = new Date(targetDate);
           for (let g = 0; g < 14; g++) {
-            const sKey = `${shifted.getFullYear()}-${String(shifted.getMonth() + 1).padStart(2, '0')}-${String(shifted.getDate()).padStart(2, '0')}`;
+            const sKey = formatDateYMD(shifted);
             if (shifted.getDay() === 0 || shifted.getDay() === 6 || currentHolidaysMap[sKey]) {
               shifted.setDate(shifted.getDate() - 1);
             } else {
@@ -2274,9 +3058,7 @@
         d.setDate(baseDate.getDate() + i);
 
         const yyyy = d.getFullYear();
-        const mm = String(d.getMonth() + 1).padStart(2, '0');
-        const dd = String(d.getDate()).padStart(2, '0');
-        const dateKey = `${yyyy}-${mm}-${dd}`;
+        const dateKey = formatDateYMD(d);
         const shortDate = `${d.getMonth() + 1}/${d.getDate()}`;
 
         const dow = d.getDay();
@@ -2477,8 +3259,7 @@
         if (noteEl) noteEl.textContent = '';
         return;
       }
-      const parts = dateVal.split('-');
-      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      const d = parseYMDToLocalDate(dateVal);
       const dow = d.getDay();
       const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
       const holidayName = currentHolidaysMap[dateVal] || '';
@@ -2497,12 +3278,7 @@
     function shiftModalDate(days) {
       const input = document.getElementById('editDate');
       if (!input || !input.value) return;
-      const parts = input.value.split('-');
-      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]) + days);
-      const yyyy = d.getFullYear();
-      const mm = String(d.getMonth() + 1).padStart(2, '0');
-      const dd = String(d.getDate()).padStart(2, '0');
-      input.value = `${yyyy}-${mm}-${dd}`;
+      input.value = addDaysToYMD(input.value, days);
       updateModalDateNote();
     }
 
@@ -2572,7 +3348,7 @@
       if (titleHeader) titleHeader.textContent = 'タスクの編集';
 
       document.getElementById('editTaskId').value = task.id;
-      document.getElementById('editCalendarId').value = task.calendarId || '';
+      document.getElementById('editCalendarId').value = task.calendarId || 'primary';
       document.getElementById('editTitle').value = task.title;
       document.getElementById('editDate').value = task.dateInput || '';
       document.getElementById('editDescription').value = task.description || '';
@@ -2607,63 +3383,11 @@
       endInput.value = '';
     }
 
-    async function saveTaskEdit() {
-      const id = document.getElementById('editTaskId').value;
-      const calendarId = document.getElementById('editCalendarId').value;
-      const title = document.getElementById('editTitle').value.trim();
-      const dateStr = document.getElementById('editDate').value;
-      const timeStr = document.getElementById('editTime').value;
-      const hasEndTime = document.getElementById('editHasEndTime').checked;
-      const endTimeStr = (timeStr && hasEndTime) ? document.getElementById('editEndTime').value : '';
-      const description = document.getElementById('editDescription').value;
-      const saveBtn = document.getElementById('saveEditBtn');
-
-      if (!title) {
-        alert('タイトルを入力してください');
-        return;
-      }
-      if (!dateStr) {
-        alert('日付を選択してください');
-        return;
-      }
-      if (timeStr && hasEndTime && !endTimeStr) {
-        alert('終了時刻を入力してください');
-        return;
-      }
-
-      saveBtn.disabled = true;
-      saveBtn.textContent = '保存中...';
-
-      try {
-        const data = await callGasApi({
-          action: 'update',
-          id: id,
-          calendarId: calendarId,
-          title: title,
-          dateStr: dateStr,
-          timeStr: timeStr,
-          endTimeStr: endTimeStr,
-          description: description
-        });
-        closeEditModal();
-        applyApiResponseData(data);
-      } catch (err) {
-        handleError(err);
-      } finally {
-        saveBtn.disabled = false;
-        saveBtn.textContent = '保存';
-      }
-    }
-
     function getRelativeDaysLabel(dateInputStr) {
       if (!dateInputStr) return '';
-      const parts = dateInputStr.split('-');
-      if (parts.length !== 3) return '';
-
-      const target = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      const target = parseYMDToLocalDate(dateInputStr);
       const now = new Date();
       const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-
       const diffDays = Math.round((target - today) / (1000 * 60 * 60 * 24));
 
       if (diffDays === 0) return '今日';
@@ -2676,12 +3400,7 @@
       if (!dateInputStr) {
         return { className: isOverdue ? ' overdue' : '', holidayName: '' };
       }
-      const parts = dateInputStr.split('-');
-      if (parts.length !== 3) {
-        return { className: isOverdue ? ' overdue' : '', holidayName: '' };
-      }
-
-      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      const d = parseYMDToLocalDate(dateInputStr);
       const dow = d.getDay();
       const holidayName = currentHolidaysMap[dateInputStr] || '';
 
