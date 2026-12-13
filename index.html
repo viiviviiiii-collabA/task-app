@@ -1274,7 +1274,7 @@
     let currentCalEventsMap = {};
     let currentDirectCalEventsMap = {};
     let currentEventsByCalendar = {};
-    let dayDetailEditableItems = []; // 詳細モーダル表示中の編集可能予定リスト
+    let dayDetailEditableItems = [];
     let calColorRules = loadCalColorRules();
     let taskSortOrder = localStorage.getItem(STORAGE_KEY_SORT_ORDER) || 'timed_first';
     let weekDatesList = [];
@@ -1289,6 +1289,46 @@
         navigator.serviceWorker.register('./sw.js').catch(err => console.error('SW登録失敗:', err));
       });
     }
+
+    // Androidの戻る操作（popstate）を横取りし、モーダルや入力カレンダーが開いていればアプリを落とさず閉じる
+    function pushHistoryOverlayState(overlayName) {
+      if (history.state && history.state.overlay === overlayName) return;
+      history.pushState({ overlay: overlayName }, '');
+    }
+
+    function popHistoryOverlayStateIfMatches(overlayName) {
+      if (history.state && history.state.overlay === overlayName) {
+        history.back();
+      }
+    }
+
+    window.addEventListener('popstate', () => {
+      // 開いているモーダル・ミニカレンダーを優先順に閉じる（履歴はすでにpop済みなのでDOM操作のみ）
+      const editModal = document.getElementById('editModal');
+      if (editModal && editModal.classList.contains('open')) {
+        editModal.classList.remove('open');
+        return;
+      }
+      const dayEventsModal = document.getElementById('dayEventsModal');
+      if (dayEventsModal && dayEventsModal.classList.contains('open')) {
+        dayEventsModal.classList.remove('open');
+        return;
+      }
+      const settingsModal = document.getElementById('settingsModal');
+      if (settingsModal && settingsModal.classList.contains('open')) {
+        settingsModal.classList.remove('open');
+        return;
+      }
+      const miniCal = document.getElementById('inputMiniCal');
+      if (miniCal && miniCal.classList.contains('open')) {
+        miniCal.classList.remove('open');
+        const input = document.getElementById('taskInput');
+        if (input && document.activeElement === input) {
+          input.blur();
+        }
+        return;
+      }
+    });
 
     function getEvEntryTitle(entry) {
       if (!entry) return '';
@@ -1369,17 +1409,22 @@
       if (miniCal && !miniCal.classList.contains('open')) {
         miniCal.classList.add('open');
         updateWeekHeaderByScroll('input');
+        pushHistoryOverlayState('inputMiniCal');
       }
     }
 
-    function closeInputMiniCal() {
+    function closeInputMiniCal(skipHistoryBack) {
       const miniCal = document.getElementById('inputMiniCal');
+      const wasOpen = miniCal && miniCal.classList.contains('open');
       if (miniCal) {
         miniCal.classList.remove('open');
       }
       const input = document.getElementById('taskInput');
       if (input && document.activeElement === input) {
         input.blur();
+      }
+      if (wasOpen && !skipHistoryBack) {
+        popHistoryOverlayStateIfMatches('inputMiniCal');
       }
     }
 
@@ -1507,7 +1552,7 @@
     }
 
     function openSettingsModal() {
-      closeInputMiniCal();
+      closeInputMiniCal(true);
       const cfg = getApiConfig();
       document.getElementById('settingGasUrl').value = cfg.url;
       document.getElementById('settingSecretToken').value = cfg.token;
@@ -1515,11 +1560,20 @@
       if (sortSel) sortSel.value = taskSortOrder;
       populateCalendarTargetSelect();
       renderColorRulesList();
-      document.getElementById('settingsModal').classList.add('open');
+      const modal = document.getElementById('settingsModal');
+      if (!modal.classList.contains('open')) {
+        modal.classList.add('open');
+        pushHistoryOverlayState('settingsModal');
+      }
     }
 
     function closeSettingsModal() {
-      document.getElementById('settingsModal').classList.remove('open');
+      const modal = document.getElementById('settingsModal');
+      const wasOpen = modal.classList.contains('open');
+      modal.classList.remove('open');
+      if (wasOpen) {
+        popHistoryOverlayStateIfMatches('settingsModal');
+      }
     }
 
     function closeSettingsOnBg(e) {
@@ -1566,10 +1620,9 @@
       showUnconfiguredMessage();
     }
 
-    // 指定日付キー（"yyyy-MM-dd"）の「直接カレンダーに入れた予定・他のカレンダーの予定・祝日」モーダルを開く
     function openDayEventsModalByDateKey(dateKey) {
       if (!dateKey) return;
-      closeInputMiniCal();
+      closeInputMiniCal(true);
 
       const parts = dateKey.split('-');
       if (parts.length !== 3) return;
@@ -1611,7 +1664,6 @@
 
       let html = '';
 
-      // 1. 祝日・休日情報
       if (holidayName) {
         html += `
           <div class="day-detail-section-title">祝日・休日</div>
@@ -1626,7 +1678,6 @@
         `;
       }
 
-      // 2. 編集可能な予定（直接記入・他のカレンダー）を収集
       dayDetailEditableItems = [];
       const directList = (currentDirectCalEventsMap && currentDirectCalEventsMap[dateKey]) || [];
 
@@ -1715,7 +1766,11 @@
       }
 
       bodyEl.innerHTML = html;
-      document.getElementById('dayEventsModal').classList.add('open');
+      const modal = document.getElementById('dayEventsModal');
+      if (!modal.classList.contains('open')) {
+        modal.classList.add('open');
+        pushHistoryOverlayState('dayEventsModal');
+      }
     }
 
     function openDayEventsModal(dayIndex) {
@@ -1724,8 +1779,13 @@
       openDayEventsModalByDateKey(item.dateKey);
     }
 
-    function closeDayEventsModal() {
-      document.getElementById('dayEventsModal').classList.remove('open');
+    function closeDayEventsModal(skipHistoryBack) {
+      const modal = document.getElementById('dayEventsModal');
+      const wasOpen = modal.classList.contains('open');
+      modal.classList.remove('open');
+      if (wasOpen && !skipHistoryBack) {
+        popHistoryOverlayStateIfMatches('dayEventsModal');
+      }
     }
 
     function closeDayEventsOnBg(e) {
@@ -1734,12 +1794,11 @@
       }
     }
 
-    // 詳細モーダル内の予定をタップして編集モーダルを開く
     function openCalendarEventEditModal(idx) {
       const evItem = dayDetailEditableItems[idx];
       if (!evItem || !evItem.id) return;
 
-      closeDayEventsModal();
+      closeDayEventsModal(true);
 
       const titleHeader = document.getElementById('editModalTitle');
       if (titleHeader) titleHeader.textContent = '予定の編集';
@@ -1754,10 +1813,13 @@
       updateModalDateNote();
       updateModalUrls();
 
-      document.getElementById('editModal').classList.add('open');
+      const modal = document.getElementById('editModal');
+      if (!modal.classList.contains('open')) {
+        modal.classList.add('open');
+        pushHistoryOverlayState('editModal');
+      }
     }
 
-    // タブ切り替え時に一気にページ最上部へ戻す（即時スクロール）
     function scrollPageToTop() {
       window.scrollTo(0, 0);
       document.documentElement.scrollTop = 0;
@@ -2256,7 +2318,7 @@
       }
 
       if (topScroll) {
-        topScroll.innerHTML = htmlWithTop(topHtml);
+        topScroll.innerHTML = topHtml;
         topScroll.scrollLeft = prevTopLeft;
         updateWeekHeaderByScroll('top');
       }
@@ -2266,8 +2328,6 @@
         updateWeekHeaderByScroll('input');
       }
     }
-
-    function htmlWithTop(h) { return h; }
 
     let scrollTickingTop = false;
     let scrollTickingInput = false;
@@ -2426,7 +2486,6 @@
       updateModalDateNote();
     }
 
-    // 開始時刻＋30分を計算するヘルパー
     function calcDefaultEndTime(startTimeStr) {
       if (!startTimeStr) return '';
       const parts = startTimeStr.split(':');
@@ -2437,7 +2496,6 @@
       return `${String(eh).padStart(2, '0')}:${String(em).padStart(2, '0')}`;
     }
 
-    // 編集モーダルの開始時刻・終了時刻チェックボックス状態を初期化
     function setEditModalTimes(startTime, endTime) {
       const startInput = document.getElementById('editTime');
       const endCheck = document.getElementById('editHasEndTime');
@@ -2445,7 +2503,6 @@
 
       startInput.value = startTime || '';
 
-      // 終了時刻があり、かつ開始時刻から30分枠以外（または明示的な終了時刻あり）の場合に初期チェックON
       const default30End = calcDefaultEndTime(startTime);
       const hasCustomEnd = Boolean(startTime && endTime && endTime !== default30End);
 
@@ -2487,7 +2544,7 @@
     }
 
     function openEditModal(id) {
-      closeInputMiniCal();
+      closeInputMiniCal(true);
       const task = currentTasksMap[id];
       if (!task) return;
 
@@ -2504,11 +2561,20 @@
       updateModalDateNote();
       updateModalUrls();
 
-      document.getElementById('editModal').classList.add('open');
+      const modal = document.getElementById('editModal');
+      if (!modal.classList.contains('open')) {
+        modal.classList.add('open');
+        pushHistoryOverlayState('editModal');
+      }
     }
 
     function closeEditModal() {
-      document.getElementById('editModal').classList.remove('open');
+      const modal = document.getElementById('editModal');
+      const wasOpen = modal.classList.contains('open');
+      modal.classList.remove('open');
+      if (wasOpen) {
+        popHistoryOverlayStateIfMatches('editModal');
+      }
     }
 
     function closeModalOnBg(e) {
@@ -2638,7 +2704,6 @@
       const completedTasks = latestTasksList.filter(t => t.isCompleted && !t.isDeleted);
       const deletedTasks = latestTasksList.filter(t => t.isDeleted);
 
-      // ソート設定に応じて同じ日付内のタスクを並び替え
       activeTasks.sort((a, b) => {
         const dateCmp = (a.dateInput || '').localeCompare(b.dateInput || '');
         if (dateCmp !== 0) return dateCmp;
@@ -2695,7 +2760,6 @@
               const relHtml = subParts.length > 0
                 ? `<span class="relative-days">・ ${escapeHtml(subParts.join(' / '))}</span>`
                 : '';
-              // 日付区切り線タップでその日の直接記入・他カレンダー予定モーダルを表示
               htmlActive += `<div class="date-divider${styleInfo.className}" title="タップしてこの日の予定を表示" onclick="openDayEventsModalByDateKey('${escapeJsString(t.dateInput)}')">${escapeHtml(t.dateLabel)}${relHtml}</div>`;
             }
 
