@@ -891,7 +891,7 @@
       max-width: 640px;
       margin: 0 auto;
       display: flex;
-      gap: 10px;
+      gap: 8px;
     }
     input[type="text"], input[type="url"], input[type="password"], input[type="date"], input[type="time"], select, textarea {
       padding: 12px 14px;
@@ -906,6 +906,7 @@
     }
     .input-bar input[type="text"] {
       flex: 1;
+      min-width: 0;
     }
     input::placeholder, textarea::placeholder {
       color: #888888;
@@ -918,7 +919,7 @@
       cursor: not-allowed;
     }
     .add-btn {
-      padding: 12px 20px;
+      padding: 12px 16px;
       font-size: 15px;
       background: #0288d1;
       color: #ffffff;
@@ -927,6 +928,7 @@
       font-weight: bold;
       white-space: nowrap;
       cursor: pointer;
+      flex-shrink: 0;
       transition: background-color 0.15s;
     }
     .add-btn:hover:not(:disabled) {
@@ -935,6 +937,27 @@
     .add-btn:disabled {
       background: #424242;
       color: #888888;
+      cursor: not-allowed;
+    }
+    .detail-open-btn {
+      padding: 12px 12px;
+      font-size: 14px;
+      background: #2a2a2a;
+      color: #4fc3f7;
+      border: 1px solid #444444;
+      border-radius: 8px;
+      font-weight: bold;
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 0.15s, border-color 0.15s;
+    }
+    .detail-open-btn:hover:not(:disabled) {
+      background: #333333;
+      border-color: #4fc3f7;
+    }
+    .detail-open-btn:disabled {
+      opacity: 0.45;
       cursor: not-allowed;
     }
     .status-msg {
@@ -958,6 +981,9 @@
     }
     #editModal {
       z-index: 1100;
+    }
+    #createDetailModal {
+      z-index: 1150;
     }
     .modal-overlay.open {
       display: flex;
@@ -1011,6 +1037,92 @@
     .form-group textarea {
       resize: vertical;
       min-height: 84px;
+      line-height: 1.4;
+    }
+
+    /* 詳細追加モーダル内の予定カラーピッカー */
+    .event-color-picker {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-top: 4px;
+    }
+    .event-color-chip {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: bold;
+      color: #121212;
+      transition: transform 0.12s, border-color 0.12s;
+      padding: 0;
+      flex-shrink: 0;
+    }
+    .event-color-chip:hover:not(:disabled) {
+      transform: scale(1.1);
+    }
+    .event-color-chip.selected {
+      border-color: #ffffff;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
+      transform: scale(1.1);
+    }
+    .event-color-chip:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .event-color-chip.default-chip {
+      background: #2c2c2c;
+      border: 1px dashed #757575;
+      color: #e8eaed;
+      font-size: 10px;
+    }
+    .event-color-chip.default-chip.selected {
+      border: 2px solid #ffffff;
+    }
+    .event-color-selected-name {
+      font-size: 12px;
+      color: #8ab4f8;
+      font-weight: bold;
+      margin-top: 6px;
+    }
+
+    /* 詳細追加モーダル内のチェックリスト追加オプションボックス */
+    .checklist-option-box {
+      background: #252525;
+      border: 1px solid #383838;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+    .checklist-option-label {
+      display: flex !important;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 0 !important;
+      font-size: 14px !important;
+      color: #f1f3f4 !important;
+      cursor: pointer;
+      user-select: none;
+    }
+    .checklist-option-label input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      accent-color: #4fc3f7;
+      cursor: pointer;
+      margin: 0;
+      flex-shrink: 0;
+    }
+    .checklist-option-hint {
+      font-size: 11px;
+      color: #9aa0a6;
+      margin-top: 6px;
+      padding-left: 30px;
       line-height: 1.4;
     }
 
@@ -1507,6 +1619,72 @@
     <div class="input-bar">
       <input type="text" id="taskInput" onfocus="openInputMiniCal()" onclick="openInputMiniCal()" oninput="checkInputHolidayWarning()" placeholder="例: 会議 4 9時半 / 買い物 2 午前">
       <button id="addBtn" class="add-btn" onclick="submitTask()">追加</button>
+      <button type="button" id="detailOpenBtn" class="detail-open-btn" onclick="openCreateDetailModal()">詳細</button>
+    </div>
+  </div>
+
+  <!-- 詳細な予定・タスク新規作成モーダル（「詳細」ボタン押下時） -->
+  <div id="createDetailModal" class="modal-overlay" onclick="closeCreateDetailOnBg(event)">
+    <div class="modal-box">
+      <h3 class="modal-title" style="margin-bottom: 16px;">予定・タスクの詳細追加</h3>
+
+      <div class="form-group">
+        <label for="createTitle">タイトル</label>
+        <input type="text" id="createTitle" placeholder="予定やタスクのタイトルを入力">
+      </div>
+
+      <div class="form-group">
+        <label for="createDate">日付</label>
+        <div class="date-row">
+          <input type="date" id="createDate" onchange="updateCreateModalDateNote()">
+          <button type="button" class="quick-shift-btn" onclick="shiftCreateModalDate(1)">+1日</button>
+          <button type="button" class="quick-shift-btn" onclick="shiftCreateModalDate(7)">+7日</button>
+        </div>
+        <div id="createModalDateNote" class="modal-date-note"></div>
+      </div>
+
+      <div class="form-group">
+        <label for="createTime">時間（空欄で終日予定）</label>
+        <div class="time-row">
+          <input type="time" id="createTime" oninput="handleCreateStartTimeChange()">
+          <button type="button" class="clear-time-btn" onclick="clearCreateTime()">終日にする</button>
+        </div>
+        <div class="end-time-row">
+          <label class="end-time-check-label" for="createHasEndTime">
+            <input type="checkbox" id="createHasEndTime" onchange="toggleCreateEndTimeInput()">
+            終了時刻を指定
+          </label>
+          <input type="time" id="createEndTime" disabled>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>色（Googleカレンダー）</label>
+        <div id="createColorPicker" class="event-color-picker"></div>
+        <div id="createColorSelectedName" class="event-color-selected-name">選択中：デフォルト色</div>
+      </div>
+
+      <div class="form-group">
+        <label for="createDescription">詳細・メモ（Googleカレンダーの説明欄）</label>
+        <textarea id="createDescription" oninput="updateCreateModalUrls()" placeholder="場所、メモ、URLなどを入力"></textarea>
+        <div id="createModalUrlList" class="modal-url-list"></div>
+      </div>
+
+      <div class="checklist-option-box">
+        <label class="checklist-option-label" for="createAddToChecklist">
+          <input type="checkbox" id="createAddToChecklist" onchange="handleCreateChecklistToggle()">
+          チェックリスト（未完了タスク）に追加する
+        </label>
+        <div class="checklist-option-hint">
+          OFF：選択した色で通常のGoogleカレンダー予定として登録<br>
+          ON：タスク管理色（ピーコック）で未完了タブ・ウィジェットにも表示
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-cancel" onclick="closeCreateDetailModal()">キャンセル</button>
+        <button type="button" id="saveCreateBtn" class="btn-save" onclick="submitCreateDetail()">追加する</button>
+      </div>
     </div>
   </div>
 
@@ -1643,6 +1821,23 @@
     const COLOR_GRAPHITE  = '8'; // グラファイト（完了済み）
     const DELETED_PREFIX  = '[削除] ';
     const HOLIDAY_CALENDAR_ID = 'ja.japanese#holiday@group.v.calendar.google.com';
+
+    // Googleカレンダー標準予定カラー一覧（1〜11）
+    const GOOGLE_EVENT_COLORS = [
+      { id: '',   name: 'デフォルト色', hex: '' },
+      { id: '1',  name: 'ラベンダー',   hex: '#7986cb' },
+      { id: '2',  name: 'セージ',       hex: '#33b679' },
+      { id: '3',  name: 'グレープ',     hex: '#8e24aa' },
+      { id: '4',  name: 'フラミンゴ',   hex: '#e67c73' },
+      { id: '5',  name: 'バナナ',       hex: '#f6bf26' },
+      { id: '6',  name: 'ミカン',       hex: '#f4511e' },
+      { id: '7',  name: 'ピーコック',   hex: '#039be5' },
+      { id: '8',  name: 'グラファイト', hex: '#616161' },
+      { id: '9',  name: 'ブルーベリー', hex: '#3f51b5' },
+      { id: '10', name: 'バジル',       hex: '#0b8043' },
+      { id: '11', name: 'トマト',       hex: '#d50000' }
+    ];
+    let selectedCreateColorId = '';
 
     // localStorage 保存キー
     const STORAGE_KEY_ACCESS_TOKEN = 'task_pwa_oauth_token';
@@ -1781,7 +1976,7 @@
 
     function showLoginOverlay() {
       modalStack = [];
-      ['editModal', 'dayEventsModal', 'settingsModal', 'inputMiniCal', 'monthCalendar'].forEach(hideOverlayDomOnly);
+      ['createDetailModal', 'editModal', 'dayEventsModal', 'settingsModal', 'inputMiniCal', 'monthCalendar'].forEach(hideOverlayDomOnly);
       document.getElementById('loginOverlay').classList.add('open');
     }
 
@@ -2424,7 +2619,7 @@
     function toHalfWidth(str) {
       return str
         .replace(/[！-～]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
-        .replace(/ /g, ' ')
+        .replace(/　/g, ' ')
         .replace(/ー|―|‐/g, '-');
     }
 
@@ -2466,9 +2661,9 @@
     function parseInput(text) {
       const trimmed = text.trim();
       const isGrape = /^[＠@]/.test(trimmed);
-      const cleaned = trimmed.replace(/^[＠@][\s ]*/, '');
+      const cleaned = trimmed.replace(/^[＠@][\s　]*/, '');
 
-      const parts = cleaned.split(/[\s ]+/);
+      const parts = cleaned.split(/[\s　]+/);
       const today = new Date();
       today.setHours(0, 0, 0, 0);
 
@@ -2546,6 +2741,7 @@
     async function submitTask() {
       const input = document.getElementById('taskInput');
       const btn = document.getElementById('addBtn');
+      const detailBtn = document.getElementById('detailOpenBtn');
       const val = input.value.trim();
       if (!val) return;
 
@@ -2554,6 +2750,7 @@
       closeInputMiniCal();
       input.disabled = true;
       btn.disabled = true;
+      if (detailBtn) detailBtn.disabled = true;
       btn.textContent = '送信中...';
 
       try {
@@ -2598,7 +2795,255 @@
       } finally {
         input.disabled = false;
         btn.disabled = false;
+        if (detailBtn) detailBtn.disabled = false;
         btn.textContent = '追加';
+      }
+    }
+
+    // =========================================================================
+    // 詳細追加モーダル（「詳細」ボタン押下時の新規予定・タスク作成）
+    // =========================================================================
+    function renderCreateColorPicker() {
+      const container = document.getElementById('createColorPicker');
+      const nameLabel = document.getElementById('createColorSelectedName');
+      const isChecklist = document.getElementById('createAddToChecklist').checked;
+      if (!container) return;
+
+      const activeId = isChecklist ? COLOR_PEACOCK : selectedCreateColorId;
+
+      container.innerHTML = GOOGLE_EVENT_COLORS.map(c => {
+        const isSelected = (c.id === activeId);
+        const cls = ['event-color-chip'];
+        if (!c.id) cls.push('default-chip');
+        if (isSelected) cls.push('selected');
+        const style = c.hex ? `background-color: ${c.hex};` : '';
+        const inner = !c.id ? '標準' : (isSelected ? '✓' : '');
+        const disabledAttr = isChecklist ? 'disabled' : '';
+        return `<button type="button" class="${cls.join(' ')}" style="${style}" title="${escapeHtml(c.name)}" ${disabledAttr} onclick="selectCreateEventColor('${c.id}')">${inner}</button>`;
+      }).join('');
+
+      if (nameLabel) {
+        const found = GOOGLE_EVENT_COLORS.find(c => c.id === activeId) || GOOGLE_EVENT_COLORS[0];
+        nameLabel.textContent = isChecklist
+          ? `選択中：${found.name}（チェックリスト用・固定）`
+          : `選択中：${found.name}`;
+      }
+    }
+
+    function selectCreateEventColor(colorId) {
+      if (document.getElementById('createAddToChecklist').checked) return;
+      selectedCreateColorId = colorId;
+      renderCreateColorPicker();
+    }
+
+    function handleCreateChecklistToggle() {
+      renderCreateColorPicker();
+    }
+
+    function openCreateDetailModal() {
+      clearInputMiniCalSilently();
+      const inputEl = document.getElementById('taskInput');
+      const initialTitle = inputEl ? inputEl.value.trim() : '';
+
+      document.getElementById('createTitle').value = initialTitle;
+      document.getElementById('createDate').value = formatDateYMD(new Date());
+      document.getElementById('createTime').value = '';
+      document.getElementById('createHasEndTime').checked = false;
+      document.getElementById('createEndTime').disabled = true;
+      document.getElementById('createEndTime').value = '';
+      document.getElementById('createDescription').value = '';
+      document.getElementById('createAddToChecklist').checked = false;
+      selectedCreateColorId = '';
+
+      renderCreateColorPicker();
+      updateCreateModalDateNote();
+      updateCreateModalUrls();
+
+      const modal = document.getElementById('createDetailModal');
+      if (!modal.classList.contains('open')) {
+        modal.classList.add('open');
+        pushOverlayLayer('createDetailModal');
+      }
+    }
+
+    function closeCreateDetailModal() {
+      requestCloseTopOverlay('createDetailModal');
+    }
+
+    function closeCreateDetailOnBg(e) {
+      if (e.target.id === 'createDetailModal') {
+        closeCreateDetailModal();
+      }
+    }
+
+    function updateCreateModalDateNote() {
+      const dateVal = document.getElementById('createDate').value;
+      const noteEl = document.getElementById('createModalDateNote');
+      if (!dateVal || !noteEl) {
+        if (noteEl) noteEl.textContent = '';
+        return;
+      }
+      const d = parseYMDToLocalDate(dateVal);
+      const dow = d.getDay();
+      const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+      const holidayName = currentHolidaysMap[dateVal] || '';
+
+      if (holidayName || dow === 0) {
+        noteEl.className = 'modal-date-note warn-red';
+        noteEl.textContent = `※ ${weekdays[dow]}曜日${holidayName ? `（${holidayName}）` : ''}です`;
+      } else if (dow === 6) {
+        noteEl.className = 'modal-date-note warn-blue';
+        noteEl.textContent = '※ 土曜日です';
+      } else {
+        noteEl.textContent = '';
+      }
+    }
+
+    function shiftCreateModalDate(days) {
+      const input = document.getElementById('createDate');
+      if (!input || !input.value) return;
+      input.value = addDaysToYMD(input.value, days);
+      updateCreateModalDateNote();
+    }
+
+    function clearCreateTime() {
+      document.getElementById('createTime').value = '';
+      const endCheck = document.getElementById('createHasEndTime');
+      const endInput = document.getElementById('createEndTime');
+      endCheck.checked = false;
+      endInput.disabled = true;
+      endInput.value = '';
+    }
+
+    function toggleCreateEndTimeInput() {
+      const startInput = document.getElementById('createTime');
+      const endCheck = document.getElementById('createHasEndTime');
+      const endInput = document.getElementById('createEndTime');
+
+      if (endCheck.checked) {
+        if (!startInput.value) {
+          startInput.value = '09:00';
+        }
+        endInput.disabled = false;
+        if (!endInput.value) {
+          endInput.value = calcDefaultEndTime(startInput.value);
+        }
+      } else {
+        endInput.disabled = true;
+      }
+    }
+
+    function handleCreateStartTimeChange() {
+      const startInput = document.getElementById('createTime');
+      const endCheck = document.getElementById('createHasEndTime');
+      const endInput = document.getElementById('createEndTime');
+
+      if (!startInput.value) {
+        endCheck.checked = false;
+        endInput.disabled = true;
+        endInput.value = '';
+      } else if (!endCheck.checked) {
+        endInput.value = calcDefaultEndTime(startInput.value);
+      }
+    }
+
+    function updateCreateModalUrls() {
+      const desc = document.getElementById('createDescription').value;
+      const urls = extractUrls(desc);
+      const container = document.getElementById('createModalUrlList');
+      if (!container) return;
+      if (urls.length === 0) {
+        container.innerHTML = '';
+        return;
+      }
+      container.innerHTML = urls.map(url =>
+        `<a class="url-badge" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">🔗 ${escapeHtml(url)}</a>`
+      ).join('');
+    }
+
+    async function submitCreateDetail() {
+      const title = document.getElementById('createTitle').value.trim();
+      const dateStr = document.getElementById('createDate').value;
+      const timeStr = document.getElementById('createTime').value;
+      const hasEndTime = document.getElementById('createHasEndTime').checked;
+      const endTimeStr = (timeStr && hasEndTime) ? document.getElementById('createEndTime').value : '';
+      const description = document.getElementById('createDescription').value;
+      const addToChecklist = document.getElementById('createAddToChecklist').checked;
+      const saveBtn = document.getElementById('saveCreateBtn');
+
+      if (!title) {
+        alert('タイトルを入力してください');
+        return;
+      }
+      if (!dateStr) {
+        alert('日付を選択してください');
+        return;
+      }
+      if (timeStr && hasEndTime && !endTimeStr) {
+        alert('終了時刻を入力してください');
+        return;
+      }
+
+      saveBtn.disabled = true;
+      saveBtn.textContent = '追加中...';
+
+      try {
+        const dateParts = dateStr.split('-').map(Number);
+        const year = dateParts[0];
+        const month = dateParts[1] - 1;
+        const day = dateParts[2];
+
+        const body = {
+          summary: title,
+          description: description
+        };
+
+        if (addToChecklist) {
+          body.colorId = COLOR_PEACOCK;
+        } else if (selectedCreateColorId) {
+          body.colorId = selectedCreateColorId;
+        }
+
+        if (timeStr) {
+          const tParts = timeStr.split(':').map(Number);
+          const startDate = new Date(year, month, day, tParts[0], tParts[1], 0);
+          let endDate;
+          if (endTimeStr) {
+            const eParts = endTimeStr.split(':').map(Number);
+            endDate = new Date(year, month, day, eParts[0], eParts[1], 0);
+            if (endDate.getTime() <= startDate.getTime()) {
+              endDate.setDate(endDate.getDate() + 1);
+            }
+          } else {
+            endDate = new Date(startDate.getTime() + 30 * 60 * 1000);
+          }
+
+          body.start = { dateTime: formatDateTimeISO(startDate), timeZone: 'Asia/Tokyo' };
+          body.end   = { dateTime: formatDateTimeISO(endDate), timeZone: 'Asia/Tokyo' };
+        } else {
+          body.start = { date: dateStr };
+          body.end   = { date: addDaysToYMD(dateStr, 1) };
+        }
+
+        await callGoogleCalendarApi('/calendars/primary/events', 'POST', body);
+
+        const inputEl = document.getElementById('taskInput');
+        if (inputEl && inputEl.value.trim() === title) {
+          inputEl.value = '';
+          checkInputHolidayWarning();
+        }
+
+        closeCreateDetailModal();
+        const data = await fetchAllCalendarDataFromGoogle();
+        applyApiResponseData(data);
+        if (addToChecklist && !isMonthCalOpen && currentTab !== 'active') {
+          switchTab('active');
+        }
+      } catch (err) {
+        handleError(err);
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = '追加する';
       }
     }
 
@@ -2919,7 +3364,10 @@
     }
 
     function hideOverlayDomOnly(layerName) {
-      if (layerName === 'editModal') {
+      if (layerName === 'createDetailModal') {
+        const el = document.getElementById('createDetailModal');
+        if (el) el.classList.remove('open');
+      } else if (layerName === 'editModal') {
         const el = document.getElementById('editModal');
         if (el) el.classList.remove('open');
       } else if (layerName === 'dayEventsModal') {
@@ -3471,10 +3919,10 @@
       }
 
       const entries = text.split(/[、,]/);
-      const lastEntry = entries[entries.length - 1].trim().replace(/^[＠@][\s ]*/, '');
+      const lastEntry = entries[entries.length - 1].trim().replace(/^[＠@][\s　]*/, '');
       const normalized = lastEntry
         .replace(/[！-～]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
-        .replace(/ /g, ' ')
+        .replace(/　/g, ' ')
         .replace(/ー|―|‐/g, '-');
 
       const parts = normalized.split(/\s+/);
@@ -3802,7 +4250,7 @@
       const input = document.getElementById('taskInput');
       if (input) {
         const current = input.value.trim();
-        const replaced = current.replace(/[\s ]+\d{1,2}\/\d{1,2}!?$/, '');
+        const replaced = current.replace(/[\s　]+\d{1,2}\/\d{1,2}!?$/, '');
         input.value = replaced ? `${replaced} ${shortDate} ` : ` ${shortDate}`;
         checkInputHolidayWarning();
         input.focus();
@@ -3814,7 +4262,7 @@
 
     function extractUrls(text) {
       if (!text) return [];
-      const matches = text.match(/https?:\/\/[^\s <>"']+/g);
+      const matches = text.match(/https?:\/\/[^\s　<>"']+/g);
       return matches ? [...new Set(matches)] : [];
     }
 
