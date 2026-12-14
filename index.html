@@ -1736,8 +1736,9 @@
 
     function requestNativeTokenRefresh() {
       if (!isTwaEnvironment()) return false;
-      const targetUrl = window.location.origin + window.location.pathname + window.location.search;
-      window.location.replace(targetUrl);
+      const cleanCurrent = window.location.origin + window.location.pathname + window.location.search;
+      const intentUrl = 'intent://token-refresh#Intent;scheme=mytask;package=io.github.viiviviiiii_collaba.twa;component=io.github.viiviviiiii_collaba.twa/.TokenBridgeActivity;S.target_url=' + encodeURIComponent(cleanCurrent) + ';end';
+      window.location.replace(intentUrl);
       return true;
     }
 
