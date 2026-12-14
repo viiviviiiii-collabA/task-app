@@ -968,7 +968,7 @@
       line-height: 1.6;
     }
 
-    /* モーダルダイアログ共通（重ね表示できるよう編集モーダルを上位z-indexに設定） */
+    /* モーダルダイアログ共通（重ね表示できるよう上位z-indexに設定） */
     .modal-overlay {
       position: fixed;
       inset: 0;
@@ -1698,6 +1698,7 @@
       <div id="dayDetailBody"></div>
       <div class="modal-actions">
         <button type="button" class="btn-cancel" onclick="closeDayEventsModal()">閉じる</button>
+        <button type="button" class="btn-save" onclick="openCreateDetailFromDayModal()">＋ 詳細の追加</button>
       </div>
     </div>
   </div>
@@ -2801,7 +2802,7 @@
     }
 
     // =========================================================================
-    // 詳細追加モーダル（「詳細」ボタン押下時の新規予定・タスク作成）
+    // 詳細追加モーダル（「詳細」ボタン・日付詳細モーダル内「＋ 詳細の追加」共通）
     // =========================================================================
     function renderCreateColorPicker() {
       const container = document.getElementById('createColorPicker');
@@ -2840,13 +2841,13 @@
       renderCreateColorPicker();
     }
 
-    function openCreateDetailModal() {
+    function openCreateDetailModal(presetDateYMD) {
       clearInputMiniCalSilently();
       const inputEl = document.getElementById('taskInput');
-      const initialTitle = inputEl ? inputEl.value.trim() : '';
+      const initialTitle = (!presetDateYMD && inputEl) ? inputEl.value.trim() : '';
 
       document.getElementById('createTitle').value = initialTitle;
-      document.getElementById('createDate').value = formatDateYMD(new Date());
+      document.getElementById('createDate').value = presetDateYMD || formatDateYMD(new Date());
       document.getElementById('createTime').value = '';
       document.getElementById('createHasEndTime').checked = false;
       document.getElementById('createEndTime').disabled = true;
@@ -2864,6 +2865,11 @@
         modal.classList.add('open');
         pushOverlayLayer('createDetailModal');
       }
+    }
+
+    function openCreateDetailFromDayModal() {
+      const targetDate = currentDayDetailDateKey || formatDateYMD(new Date());
+      openCreateDetailModal(targetDate);
     }
 
     function closeCreateDetailModal() {
