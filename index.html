@@ -1648,6 +1648,7 @@
     const STORAGE_KEY_ACCESS_TOKEN = 'task_pwa_oauth_token';
     const STORAGE_KEY_TOKEN_EXP    = 'task_pwa_oauth_exp';
     const STORAGE_KEY_USER_EMAIL   = 'task_pwa_user_email';
+    const STORAGE_KEY_NATIVE_MODE  = 'task_pwa_native_auth_mode';
     const STORAGE_KEY_COLOR_RULES  = 'task_pwa_cal_color_rules';
     const STORAGE_KEY_SORT_ORDER   = 'task_pwa_sort_order';
 
@@ -1688,8 +1689,57 @@
     let isMonthCalOpen = false;
 
     let tokenClient = null;
-    let googleAccessToken = localStorage.getItem(STORAGE_KEY_ACCESS_TOKEN) || '';
+    let googleAccessToken = '';
     let skipHolidaysOnPostpone = localStorage.getItem('skipHolidaysOnPostpone') !== 'false';
+
+    // =========================================================================
+    // Android (TWA) ネイティブ発行トークンのハッシュ受信（起動時即実行）
+    // =========================================================================
+    function consumeNativeTokenFromHash() {
+      try {
+        const rawHash = window.location.hash ? window.location.hash.substring(1) : '';
+        if (!rawHash || rawHash.indexOf('native_token=') === -1) return false;
+
+        const params = new URLSearchParams(rawHash);
+        const token = params.get('native_token');
+        const email = params.get('native_email') || '';
+
+        if (token) {
+          const expiresAt = Date.now() + 55 * 60 * 1000;
+          localStorage.setItem(STORAGE_KEY_ACCESS_TOKEN, token);
+          localStorage.setItem(STORAGE_KEY_TOKEN_EXP, String(expiresAt));
+          localStorage.setItem(STORAGE_KEY_NATIVE_MODE, 'true');
+          if (email) {
+            localStorage.setItem(STORAGE_KEY_USER_EMAIL, email);
+          }
+
+          params.delete('native_token');
+          params.delete('native_email');
+          params.delete('native_ts');
+          const rest = params.toString();
+          const cleanUrl = window.location.pathname + window.location.search + (rest ? '#' + rest : '');
+          window.history.replaceState(null, '', cleanUrl);
+          return true;
+        }
+      } catch (e) {}
+      return false;
+    }
+
+    consumeNativeTokenFromHash();
+    googleAccessToken = localStorage.getItem(STORAGE_KEY_ACCESS_TOKEN) || '';
+
+    function isTwaEnvironment() {
+      return document.referrer.startsWith('android-app://') ||
+             window.matchMedia('(display-mode: standalone)').matches ||
+             localStorage.getItem(STORAGE_KEY_NATIVE_MODE) === 'true';
+    }
+
+    function requestNativeTokenRefresh() {
+      if (!isTwaEnvironment()) return false;
+      const targetUrl = window.location.origin + window.location.pathname + window.location.search;
+      window.location.replace(targetUrl);
+      return true;
+    }
 
     const TRASH_ICON_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`;
 
@@ -1719,6 +1769,7 @@
           const expiresIn = Number(tokenResponse.expires_in || 3500);
           localStorage.setItem(STORAGE_KEY_ACCESS_TOKEN, googleAccessToken);
           localStorage.setItem(STORAGE_KEY_TOKEN_EXP, String(Date.now() + expiresIn * 1000));
+          localStorage.removeItem(STORAGE_KEY_NATIVE_MODE);
 
           hideLoginOverlay();
           await fetchUserEmail();
@@ -1746,7 +1797,12 @@
         alert('Google認証を読み込み中です。数秒後にもう一度タップしてください。');
         return;
       }
-      tokenClient.requestAccessToken({ prompt: 'select_account' });
+      const savedEmail = localStorage.getItem(STORAGE_KEY_USER_EMAIL) || '';
+      if (savedEmail) {
+        tokenClient.requestAccessToken({ prompt: '', login_hint: savedEmail });
+      } else {
+        tokenClient.requestAccessToken({ prompt: 'select_account' });
+      }
     }
 
     function ensureValidToken() {
@@ -1758,6 +1814,10 @@
         }
         googleAccessToken = '';
         localStorage.removeItem(STORAGE_KEY_ACCESS_TOKEN);
+        if (requestNativeTokenRefresh()) {
+          reject(new Error('トークンを自動更新しています...'));
+          return;
+        }
         showLoginOverlay();
         reject(new Error('セッションの有効期限が切れました。再度ログインしてください。'));
       });
@@ -1779,6 +1839,10 @@
       if (res.status === 401) {
         googleAccessToken = '';
         localStorage.removeItem(STORAGE_KEY_ACCESS_TOKEN);
+        localStorage.removeItem(STORAGE_KEY_TOKEN_EXP);
+        if (requestNativeTokenRefresh()) {
+          throw new Error('トークンを自動更新しています...');
+        }
         showLoginOverlay();
         throw new Error('認証の有効期限が切れました。再度ログインしてください。');
       }
@@ -1810,6 +1874,7 @@
       localStorage.removeItem(STORAGE_KEY_ACCESS_TOKEN);
       localStorage.removeItem(STORAGE_KEY_TOKEN_EXP);
       localStorage.removeItem(STORAGE_KEY_USER_EMAIL);
+      localStorage.removeItem(STORAGE_KEY_NATIVE_MODE);
       latestTasksList = [];
       currentTasksMap = {};
       rawPrimaryEventsMap = {};
@@ -2189,7 +2254,6 @@
       const now = new Date();
       const todayKey = formatDateYMD(now);
 
-      // 日付ごとの未完了タスクをマップ化
       const activeTasksByDate = {};
       (latestTasksList || []).forEach(t => {
         if (t.isCompleted || t.isDeleted || !t.dateInput) return;
@@ -2219,7 +2283,6 @@
           inlineStyle = `background-color: ${matchedRule.bg}; border-color: ${matchedRule.border};`;
         }
 
-        // 表示用チップを収集（祝日 → 外部カレンダー予定 → 未完了タスク）
         const chips = [];
         if (holidayName) {
           chips.push({ type: 'holiday', text: holidayName });
@@ -2279,7 +2342,6 @@
 
       viewport.addEventListener('touchstart', (e) => {
         if (e.touches.length !== 1) return;
-        // モーダル表示中・ミニカレンダー横スクロール上は無効
         if (document.querySelector('.modal-overlay.open')) {
           canStartDrag = false;
           return;
@@ -2297,7 +2359,6 @@
         if (isMonthCalOpen) {
           canStartDrag = true;
         } else {
-          // 未完了タブかつ左端にいるときだけ左→右スワイプを受け付ける
           const atLeftEdge = !tabContainer || tabContainer.scrollLeft <= 2;
           canStartDrag = (currentTab === 'active' && atLeftEdge);
         }
@@ -2313,7 +2374,6 @@
             canStartDrag = false;
             return;
           }
-          // 開くときは左→右(dx > 14)、閉じるときは右→左(dx < -14)のみ反応
           if ((!startOpenState && dx > 14 && Math.abs(dx) > Math.abs(dy) * 1.2) ||
               (startOpenState && dx < -14 && Math.abs(dx) > Math.abs(dy) * 1.2)) {
             dragging = true;
@@ -2343,7 +2403,6 @@
         } else if (startOpenState && dx < -70) {
           closeMonthCalendar();
         } else {
-          // 閾値未満なら元の状態に戻す
           track.classList.toggle('show-month-cal', isMonthCalOpen);
         }
       }, { passive: true });
@@ -2952,10 +3011,11 @@
 
       const exp = Number(localStorage.getItem(STORAGE_KEY_TOKEN_EXP) || '0');
       if (!googleAccessToken || Date.now() >= exp - 60000) {
-        showLoginOverlay();
+        if (!requestNativeTokenRefresh()) {
+          showLoginOverlay();
+        }
       } else {
         reloadTasks(false);
-        // ウィジェットから ?action=add で開かれた場合に入力欄へ自動フォーカス
         const params = new URLSearchParams(window.location.search);
         if (params.get('action') === 'add') {
           setTimeout(() => {
@@ -2970,7 +3030,14 @@
     };
 
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && googleAccessToken) {
+      if (document.visibilityState === 'visible') {
+        consumeNativeTokenFromHash();
+        googleAccessToken = localStorage.getItem(STORAGE_KEY_ACCESS_TOKEN) || '';
+        const exp = Number(localStorage.getItem(STORAGE_KEY_TOKEN_EXP) || '0');
+        if (!googleAccessToken || Date.now() >= exp - 60000) {
+          requestNativeTokenRefresh();
+          return;
+        }
         const now = Date.now();
         if (now - lastSyncTime > 3000) {
           reloadTasks(true);
