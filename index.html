@@ -841,7 +841,7 @@
     .task-item:hover {
       background: var(--bg-card-hover);
     }
-    /* 長押しドラッグ中のスタイル（指に吸いついて滑らかに追従） */
+    /* 長押しドラッグ中のスタイル */
     .task-item.dragging-active {
       transition: box-shadow 0.15s, border-color 0.15s, background-color 0.15s !important;
       opacity: 0.96 !important;
@@ -1261,6 +1261,12 @@
       cursor: pointer;
       transition: border-color 0.15s, background-color 0.15s;
     }
+    .theme-choice-btn.auto-btn {
+      grid-column: span 3;
+      justify-content: flex-start;
+      padding: 10px 12px;
+      font-size: 12px;
+    }
     .theme-choice-btn.selected {
       border: 2px solid var(--accent);
       background: var(--accent-tint-bg);
@@ -1271,6 +1277,12 @@
       border-radius: 50%;
       border: 1px solid #888888;
       flex-shrink: 0;
+    }
+    .auto-sun-status {
+      font-size: 11px;
+      color: var(--accent-soft);
+      margin-top: 7px;
+      line-height: 1.45;
     }
     .accent-picker-grid {
       display: grid;
@@ -1530,7 +1542,7 @@
       padding: 20px 0;
     }
 
-    /* ミニカレンダー色分けルール設定UI（再編集・並び替え対応） */
+    /* ミニカレンダー色分けルール設定UI */
     .color-rule-form-stack {
       display: flex;
       flex-direction: column;
@@ -2082,6 +2094,7 @@
       <div class="form-group">
         <label>背景の色</label>
         <div id="bgThemeSelector" class="theme-selector-grid"></div>
+        <div id="autoSunStatusNote" class="auto-sun-status"></div>
       </div>
 
       <div class="form-group">
@@ -2260,7 +2273,7 @@
       if (!colorId) return '';
       const found = GOOGLE_EVENT_COLORS.find(c => c.id === String(colorId));
       if (!found || !found.rgb) return '';
-      const isLight = (currentBgTheme === 'white');
+      const isLight = (resolveEffectiveBgThemeKey(currentBgTheme) === 'white');
       const bgAlpha = isLight ? '0.24' : '0.32';
       return `background-color: rgba(${found.rgb}, ${bgAlpha}); color: var(--text-main);`;
     }
@@ -2347,6 +2360,16 @@
       }
     };
 
+    const BG_THEME_OPTIONS = [
+      { key: 'dark',       label: 'ダーク',                   swatch: '#121212', isAuto: false },
+      { key: 'white',      label: '白',                       swatch: '#ffffff', isAuto: false },
+      { key: 'black',      label: '黒',                       swatch: '#000000', isAuto: false },
+      { key: 'auto_dark',  label: '☀/🌙 自動（日の出:白 ／ 日没:ダーク）', swatch: 'linear-gradient(135deg, #ffffff 50%, #121212 50%)', isAuto: true },
+      { key: 'auto_black', label: '☀/🌑 自動（日の出:白 ／ 日没:黒）',     swatch: 'linear-gradient(135deg, #ffffff 50%, #000000 50%)', isAuto: true }
+    ];
+
+    const VALID_BG_THEME_KEYS = BG_THEME_OPTIONS.map(o => o.key);
+
     const ACCENT_COLORS = {
       blue:   { label: '青色',     swatch: '#4fc3f7', darkText: '#4fc3f7', darkSoft: '#8ab4f8', lightText: '#0277bd', lightSoft: '#1976d2', btnBg: '#0288d1', btnHover: '#039be5', btnText: '#ffffff', rgb: '79, 195, 247',  darkPill: '#1e293b', lightPill: '#e1f5fe' },
       white:  { label: '白',       swatch: '#ffffff', darkText: '#ffffff', darkSoft: '#e0e0e0', lightText: '#212121', lightSoft: '#424242', btnBg: '#f5f5f5', btnHover: '#e0e0e0', btnText: '#121212', rgb: '245, 245, 245', darkPill: '#2a2a2a', lightPill: '#e0e0e0' },
@@ -2358,17 +2381,96 @@
       orange: { label: 'オレンジ', swatch: '#ffa726', darkText: '#ffa726', darkSoft: '#ffb74d', lightText: '#ef6c00', lightSoft: '#f57c00', btnBg: '#ef6c00', btnHover: '#f57c00', btnText: '#ffffff', rgb: '255, 167, 38',  darkPill: '#2c1e10', lightPill: '#fff3e0' }
     };
 
+    let cachedGeoLat = Number(localStorage.getItem('task_pwa_geo_lat')) || 34.65;
+    let cachedGeoLng = Number(localStorage.getItem('task_pwa_geo_lng')) || 135.00;
+
+    function calcSunTimesMinutes(dateObj, lat, lng) {
+      const startOfYear = new Date(dateObj.getFullYear(), 0, 0);
+      const diff = dateObj - startOfYear;
+      const dayOfYear = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const rad = Math.PI / 180;
+
+      const gamma = (2 * Math.PI / 365) * (dayOfYear - 1);
+      const eqTime = 229.18 * (
+        0.000075 +
+        0.001868 * Math.cos(gamma) -
+        0.032077 * Math.sin(gamma) -
+        0.014615 * Math.cos(2 * gamma) -
+        0.040849 * Math.sin(2 * gamma)
+      );
+      const decl =
+        0.006918 -
+        0.399912 * Math.cos(gamma) +
+        0.070257 * Math.sin(gamma) -
+        0.006758 * Math.cos(2 * gamma) +
+        0.000907 * Math.sin(2 * gamma) -
+        0.002697 * Math.cos(3 * gamma) +
+        0.00148 * Math.sin(3 * gamma);
+
+      const zenith = 90.833 * rad;
+      const cosH = (Math.cos(zenith) / (Math.cos(lat * rad) * Math.cos(decl))) - Math.tan(lat * rad) * Math.tan(decl);
+      const clampedCosH = Math.max(-1, Math.min(1, cosH));
+      const haDeg = Math.acos(clampedCosH) / rad;
+
+      const tzOffsetHours = -dateObj.getTimezoneOffset() / 60;
+      const sunriseMin = 720 - 4 * (lng + haDeg) - eqTime + tzOffsetHours * 60;
+      const sunsetMin  = 720 - 4 * (lng - haDeg) - eqTime + tzOffsetHours * 60;
+
+      return {
+        sunriseMin: Math.round(sunriseMin),
+        sunsetMin: Math.round(sunsetMin)
+      };
+    }
+
+    function formatMinutesToHHMM(totalMin) {
+      const normalized = ((totalMin % 1440) + 1440) % 1440;
+      const hh = String(Math.floor(normalized / 60)).padStart(2, '0');
+      const mm = String(normalized % 60).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+
+    function resolveEffectiveBgThemeKey(modeKey) {
+      if (modeKey !== 'auto_dark' && modeKey !== 'auto_black') {
+        return BG_THEMES[modeKey] ? modeKey : 'dark';
+      }
+      const now = new Date();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      const sun = calcSunTimesMinutes(now, cachedGeoLat, cachedGeoLng);
+      const isDaytime = (nowMin >= sun.sunriseMin && nowMin < sun.sunsetMin);
+      if (isDaytime) return 'white';
+      return (modeKey === 'auto_black') ? 'black' : 'dark';
+    }
+
+    function requestGeoLocationForSun() {
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          cachedGeoLat = pos.coords.latitude;
+          cachedGeoLng = pos.coords.longitude;
+          localStorage.setItem('task_pwa_geo_lat', String(cachedGeoLat));
+          localStorage.setItem('task_pwa_geo_lng', String(cachedGeoLng));
+          if (currentBgTheme === 'auto_dark' || currentBgTheme === 'auto_black') {
+            applyAppearanceSettings();
+            renderAppearanceSelectors();
+          }
+        },
+        () => {},
+        { timeout: 5000, maximumAge: 3600000 }
+      );
+    }
+
     let currentBgTheme = localStorage.getItem(STORAGE_KEY_BG_THEME) || 'dark';
-    if (!BG_THEMES[currentBgTheme]) currentBgTheme = 'dark';
+    if (!VALID_BG_THEME_KEYS.includes(currentBgTheme)) currentBgTheme = 'dark';
 
     let currentAccentColor = localStorage.getItem(STORAGE_KEY_ACCENT_COLOR) || 'blue';
     if (!ACCENT_COLORS[currentAccentColor]) currentAccentColor = 'blue';
 
     function applyAppearanceSettings() {
       const root = document.documentElement;
-      const themeObj = BG_THEMES[currentBgTheme] || BG_THEMES.dark;
+      const effectiveBgKey = resolveEffectiveBgThemeKey(currentBgTheme);
+      const themeObj = BG_THEMES[effectiveBgKey] || BG_THEMES.dark;
       const accentObj = ACCENT_COLORS[currentAccentColor] || ACCENT_COLORS.blue;
-      const isLight = (currentBgTheme === 'white');
+      const isLight = (effectiveBgKey === 'white');
 
       root.style.colorScheme = themeObj.colorScheme;
       Object.keys(themeObj.vars).forEach(k => {
@@ -2402,11 +2504,15 @@
     }
 
     function setBgTheme(themeKey) {
-      if (!BG_THEMES[themeKey]) return;
+      if (!VALID_BG_THEME_KEYS.includes(themeKey)) return;
       currentBgTheme = themeKey;
       localStorage.setItem(STORAGE_KEY_BG_THEME, themeKey);
+      if (themeKey === 'auto_dark' || themeKey === 'auto_black') {
+        requestGeoLocationForSun();
+      }
       applyAppearanceSettings();
       renderAppearanceSelectors();
+      renderMonthCalendar();
     }
 
     function setAccentColor(colorKey) {
@@ -2415,21 +2521,35 @@
       localStorage.setItem(STORAGE_KEY_ACCENT_COLOR, colorKey);
       applyAppearanceSettings();
       renderAppearanceSelectors();
+      renderMonthCalendar();
     }
 
     function renderAppearanceSelectors() {
       const bgContainer = document.getElementById('bgThemeSelector');
       if (bgContainer) {
-        bgContainer.innerHTML = Object.keys(BG_THEMES).map(key => {
-          const item = BG_THEMES[key];
-          const sel = (key === currentBgTheme) ? ' selected' : '';
+        bgContainer.innerHTML = BG_THEME_OPTIONS.map(item => {
+          const sel = (item.key === currentBgTheme) ? ' selected' : '';
+          const autoCls = item.isAuto ? ' auto-btn' : '';
           return `
-            <button type="button" class="theme-choice-btn${sel}" onclick="setBgTheme('${key}')">
+            <button type="button" class="theme-choice-btn${autoCls}${sel}" onclick="setBgTheme('${item.key}')">
               <span class="theme-dot" style="background:${item.swatch};"></span>
               <span>${escapeHtml(item.label)}</span>
             </button>
           `;
         }).join('');
+      }
+
+      const sunNoteEl = document.getElementById('autoSunStatusNote');
+      if (sunNoteEl) {
+        if (currentBgTheme === 'auto_dark' || currentBgTheme === 'auto_black') {
+          const now = new Date();
+          const sun = calcSunTimesMinutes(now, cachedGeoLat, cachedGeoLng);
+          const effKey = resolveEffectiveBgThemeKey(currentBgTheme);
+          const effLabel = (BG_THEMES[effKey] && BG_THEMES[effKey].label) || '';
+          sunNoteEl.textContent = `本日の目安：日の出 ${formatMinutesToHHMM(sun.sunriseMin)} ／ 日没 ${formatMinutesToHHMM(sun.sunsetMin)}（現在「${effLabel}」を適用中）`;
+        } else {
+          sunNoteEl.textContent = '';
+        }
       }
 
       const accContainer = document.getElementById('accentColorSelector');
@@ -2446,6 +2566,12 @@
         }).join('');
       }
     }
+
+    setInterval(() => {
+      if (currentBgTheme === 'auto_dark' || currentBgTheme === 'auto_black') {
+        applyAppearanceSettings();
+      }
+    }, 60000);
 
     applyAppearanceSettings();
 
@@ -3251,7 +3377,6 @@
         track.style.transition = '';
       }
     }
-
     function goToAppPane(targetIndex) {
       const clamped = Math.max(0, Math.min(2, targetIndex));
       clearInputMiniCalSilently();
@@ -3579,7 +3704,7 @@
     }
 
     // =========================================================================
-    // 月間カレンダー描画（基本文字色は標準 / 予定チップ文字は --text-main ＆ 背景はその予定の設定色）
+    // 月間カレンダー描画
     // =========================================================================
     function shiftMonthCalendar(delta) {
       monthCalMonth += delta;
@@ -4655,7 +4780,7 @@
     }
 
     // =========================================================================
-    // Android「戻る」操作の安全ガード＆階層スタック管理（アプリ落ち完全防止）
+    // Android「戻る」操作の安全ガード＆階層スタック管理
     // =========================================================================
     let modalStack = [];
 
@@ -4789,6 +4914,9 @@
     window.onload = () => {
       armBackButtonTrap();
       applyAppearanceSettings();
+      if (currentBgTheme === 'auto_dark' || currentBgTheme === 'auto_black') {
+        requestGeoLocationForSun();
+      }
       applyPageOrderLayout();
       setAppPaneIndex(getDefaultPaneIndex(), false);
       updateSkipToggleUI();
@@ -4824,6 +4952,9 @@
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         armBackButtonTrap();
+        if (currentBgTheme === 'auto_dark' || currentBgTheme === 'auto_black') {
+          applyAppearanceSettings();
+        }
         consumeNativeTokenFromHash();
         googleAccessToken = localStorage.getItem(STORAGE_KEY_ACCESS_TOKEN) || '';
         const exp = Number(localStorage.getItem(STORAGE_KEY_TOKEN_EXP) || '0');
