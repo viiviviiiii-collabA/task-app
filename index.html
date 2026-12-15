@@ -227,7 +227,7 @@
       text-align: right;
     }
 
-    /* 画面全体の月間Googleカレンダーペイン（文字色はアクセントカラー連動） */
+    /* 画面全体の月間Googleカレンダーペイン */
     .month-cal-pane {
       background: var(--bg-main);
       display: flex;
@@ -268,7 +268,7 @@
     .month-cal-title {
       font-size: 17px;
       font-weight: bold;
-      color: var(--accent);
+      color: var(--text-main);
       min-width: 96px;
       text-align: center;
     }
@@ -281,10 +281,6 @@
       font-size: 12px;
       font-weight: bold;
       cursor: pointer;
-    }
-    .month-cal-pane .month-nav-btn {
-      color: var(--accent);
-      border-color: var(--accent-tint-border);
     }
     .month-nav-btn:hover {
       border-color: var(--accent);
@@ -307,7 +303,7 @@
       text-align: center;
       font-size: 11px;
       font-weight: bold;
-      color: var(--accent);
+      color: var(--text-muted);
     }
     .month-dow-row span.sun { color: #ff6b6b; }
     .month-dow-row span.sat { color: #38bdf8; }
@@ -361,7 +357,7 @@
     .m-day-num {
       font-size: 12px;
       font-weight: bold;
-      color: var(--accent);
+      color: var(--text-main);
       line-height: 1.2;
     }
     .m-cell.sat .m-day-num { color: #38bdf8; }
@@ -395,18 +391,17 @@
     }
     .m-chip.cal {
       background: rgba(138, 180, 248, 0.22);
-      color: #4285f4;
+      color: var(--text-main);
     }
     .m-chip.task {
       background: var(--accent-tint-bg);
-      color: var(--accent);
+      color: var(--text-main);
     }
     .m-chip.more {
       background: transparent;
-      color: var(--accent);
+      color: var(--text-muted);
       font-size: 9px;
       padding: 0 2px;
-      opacity: 0.85;
     }
 
     /* 初回起動時・未ログイン時の全画面Googleログインオーバーレイ */
@@ -2266,8 +2261,8 @@
       const found = GOOGLE_EVENT_COLORS.find(c => c.id === String(colorId));
       if (!found || !found.rgb) return '';
       const isLight = (currentBgTheme === 'white');
-      const bgAlpha = isLight ? '0.22' : '0.28';
-      return `background-color: rgba(${found.rgb}, ${bgAlpha}); color: ${found.hex};`;
+      const bgAlpha = isLight ? '0.24' : '0.32';
+      return `background-color: rgba(${found.rgb}, ${bgAlpha}); color: var(--text-main);`;
     }
 
     const STORAGE_KEY_ACCESS_TOKEN    = 'task_pwa_oauth_token';
@@ -3584,7 +3579,7 @@
     }
 
     // =========================================================================
-    // 月間カレンダー描画（基本文字はアクセント色 / 予定チップはその予定のカラー設定）
+    // 月間カレンダー描画（基本文字色は標準 / 予定チップ文字は --text-main ＆ 背景はその予定の設定色）
     // =========================================================================
     function shiftMonthCalendar(delta) {
       monthCalMonth += delta;
@@ -3675,7 +3670,6 @@
           });
         });
 
-        // アプリの＠付きグレープ予定も、その予定自身の色（グレープ）で表示
         const primaryAll = (currentCalEventsMap && currentCalEventsMap[dateKey]) || [];
         const directIdSet = new Set(directEvs.map(e => e.id));
         primaryAll.forEach(ev => {
