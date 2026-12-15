@@ -227,7 +227,7 @@
       text-align: right;
     }
 
-    /* 画面全体の月間Googleカレンダーペイン */
+    /* 画面全体の月間Googleカレンダーペイン（文字色はアクセントカラー連動） */
     .month-cal-pane {
       background: var(--bg-main);
       display: flex;
@@ -268,7 +268,7 @@
     .month-cal-title {
       font-size: 17px;
       font-weight: bold;
-      color: var(--text-main);
+      color: var(--accent);
       min-width: 96px;
       text-align: center;
     }
@@ -281,6 +281,10 @@
       font-size: 12px;
       font-weight: bold;
       cursor: pointer;
+    }
+    .month-cal-pane .month-nav-btn {
+      color: var(--accent);
+      border-color: var(--accent-tint-border);
     }
     .month-nav-btn:hover {
       border-color: var(--accent);
@@ -303,7 +307,7 @@
       text-align: center;
       font-size: 11px;
       font-weight: bold;
-      color: var(--text-muted);
+      color: var(--accent);
     }
     .month-dow-row span.sun { color: #ff6b6b; }
     .month-dow-row span.sat { color: #38bdf8; }
@@ -357,7 +361,7 @@
     .m-day-num {
       font-size: 12px;
       font-weight: bold;
-      color: var(--text-main);
+      color: var(--accent);
       line-height: 1.2;
     }
     .m-cell.sat .m-day-num { color: #38bdf8; }
@@ -399,9 +403,10 @@
     }
     .m-chip.more {
       background: transparent;
-      color: var(--text-muted);
+      color: var(--accent);
       font-size: 9px;
       padding: 0 2px;
+      opacity: 0.85;
     }
 
     /* 初回起動時・未ログイン時の全画面Googleログインオーバーレイ */
@@ -831,8 +836,9 @@
       margin-bottom: 8px;
       border-radius: 10px;
       box-shadow: 0 2px 4px rgba(0,0,0,0.16);
-      transition: background-color 0.15s, opacity 0.2s, transform 0.12s, box-shadow 0.15s;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s, opacity 0.2s, box-shadow 0.15s;
       user-select: none;
+      will-change: transform;
     }
     .task-item.overdue {
       border-left: 3px solid #ff6b6b;
@@ -840,15 +846,16 @@
     .task-item:hover {
       background: var(--bg-card-hover);
     }
-    /* 長押しドラッグ中のスタイル */
+    /* 長押しドラッグ中のスタイル（指に吸いついて滑らかに追従） */
     .task-item.dragging-active {
-      opacity: 0.94 !important;
-      transform: scale(1.025);
+      transition: box-shadow 0.15s, border-color 0.15s, background-color 0.15s !important;
+      opacity: 0.96 !important;
       border: 1.5px solid var(--accent);
       background: var(--bg-card-hover);
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
-      z-index: 500;
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.55);
+      z-index: 600;
       position: relative;
+      pointer-events: none;
     }
     .task-item input[type="checkbox"] {
       width: 22px;
@@ -2239,20 +2246,29 @@
     const HOLIDAY_CALENDAR_ID = 'ja.japanese#holiday@group.v.calendar.google.com';
 
     const GOOGLE_EVENT_COLORS = [
-      { id: '',   name: 'デフォルト色', hex: '' },
-      { id: '1',  name: 'ラベンダー',   hex: '#7986cb' },
-      { id: '2',  name: 'セージ',       hex: '#33b679' },
-      { id: '3',  name: 'グレープ',     hex: '#8e24aa' },
-      { id: '4',  name: 'フラミンゴ',   hex: '#e67c73' },
-      { id: '5',  name: 'バナナ',       hex: '#f6bf26' },
-      { id: '6',  name: 'ミカン',       hex: '#f4511e' },
-      { id: '7',  name: 'ピーコック',   hex: '#039be5' },
-      { id: '8',  name: 'グラファイト', hex: '#616161' },
-      { id: '9',  name: 'ブルーベリー', hex: '#3f51b5' },
-      { id: '10', name: 'バジル',       hex: '#0b8043' },
-      { id: '11', name: 'トマト',       hex: '#d50000' }
+      { id: '',   name: 'デフォルト色', hex: '',        rgb: '' },
+      { id: '1',  name: 'ラベンダー',   hex: '#7986cb', rgb: '121, 134, 203' },
+      { id: '2',  name: 'セージ',       hex: '#33b679', rgb: '51, 182, 121' },
+      { id: '3',  name: 'グレープ',     hex: '#8e24aa', rgb: '142, 36, 170' },
+      { id: '4',  name: 'フラミンゴ',   hex: '#e67c73', rgb: '230, 124, 115' },
+      { id: '5',  name: 'バナナ',       hex: '#f6bf26', rgb: '246, 191, 38' },
+      { id: '6',  name: 'ミカン',       hex: '#f4511e', rgb: '244, 81, 30' },
+      { id: '7',  name: 'ピーコック',   hex: '#039be5', rgb: '3, 155, 229' },
+      { id: '8',  name: 'グラファイト', hex: '#616161', rgb: '97, 97, 97' },
+      { id: '9',  name: 'ブルーベリー', hex: '#3f51b5', rgb: '63, 81, 181' },
+      { id: '10', name: 'バジル',       hex: '#0b8043', rgb: '11, 128, 67' },
+      { id: '11', name: 'トマト',       hex: '#d50000', rgb: '213, 0, 0' }
     ];
     let selectedCreateColorId = '';
+
+    function getGoogleEventChipStyle(colorId) {
+      if (!colorId) return '';
+      const found = GOOGLE_EVENT_COLORS.find(c => c.id === String(colorId));
+      if (!found || !found.rgb) return '';
+      const isLight = (currentBgTheme === 'white');
+      const bgAlpha = isLight ? '0.22' : '0.28';
+      return `background-color: rgba(${found.rgb}, ${bgAlpha}); color: ${found.hex};`;
+    }
 
     const STORAGE_KEY_ACCESS_TOKEN    = 'task_pwa_oauth_token';
     const STORAGE_KEY_TOKEN_EXP       = 'task_pwa_oauth_exp';
@@ -2784,11 +2800,13 @@
       const title = ev.summary || '';
       const dateInput = isAllDay ? ev.start.date : extractYMDFromISO(ev.start.dateTime);
       const description = ev.description || '';
+      const colorId = String(ev.colorId || '');
 
       if (isAllDay) {
         return {
           id: ev.id,
           calendarId: calendarId || 'primary',
+          colorId: colorId,
           title: title,
           time: '',
           startTime: '',
@@ -2804,6 +2822,7 @@
       return {
         id: ev.id,
         calendarId: calendarId || 'primary',
+        colorId: colorId,
         title: title,
         time: timeLabel,
         startTime: sStr,
@@ -2965,6 +2984,7 @@
         tasks.push({
           id: ev.id,
           calendarId: 'primary',
+          colorId: color,
           title: rawTitle,
           description: ev.description || '',
           dateLabel: `${mm}/${dd} (${dayOfWeek})`,
@@ -3564,7 +3584,7 @@
     }
 
     // =========================================================================
-    // 月間カレンダー描画
+    // 月間カレンダー描画（基本文字はアクセント色 / 予定チップはその予定のカラー設定）
     // =========================================================================
     function shiftMonthCalendar(delta) {
       monthCalMonth += delta;
@@ -3631,31 +3651,58 @@
 
         const chips = [];
         if (holidayName) {
-          chips.push({ type: 'holiday', text: holidayName });
+          chips.push({ type: 'holiday', text: holidayName, style: '' });
         }
 
         const directEvs = (currentDirectCalEventsMap && currentDirectCalEventsMap[dateKey]) || [];
         directEvs.forEach(ev => {
-          chips.push({ type: 'cal', text: ev.title || '(無題)' });
+          chips.push({
+            type: 'cal',
+            text: ev.title || '(無題)',
+            style: getGoogleEventChipStyle(ev.colorId)
+          });
         });
 
         (currentCalendarsList || []).forEach(cal => {
           if (cal.isPrimary) return;
           const subEvs = (currentEventsByCalendar && currentEventsByCalendar[cal.id] && currentEventsByCalendar[cal.id][dateKey]) || [];
           subEvs.forEach(ev => {
-            chips.push({ type: 'cal', text: ev.title || '(無題)' });
+            chips.push({
+              type: 'cal',
+              text: ev.title || '(無題)',
+              style: getGoogleEventChipStyle(ev.colorId)
+            });
           });
+        });
+
+        // アプリの＠付きグレープ予定も、その予定自身の色（グレープ）で表示
+        const primaryAll = (currentCalEventsMap && currentCalEventsMap[dateKey]) || [];
+        const directIdSet = new Set(directEvs.map(e => e.id));
+        primaryAll.forEach(ev => {
+          if (directIdSet.has(ev.id)) return;
+          if (String(ev.colorId || '') === COLOR_GRAPE) {
+            chips.push({
+              type: 'cal',
+              text: ev.title || '(無題)',
+              style: getGoogleEventChipStyle(ev.colorId)
+            });
+          }
         });
 
         const dayTasks = activeTasksByDate[dateKey] || [];
         dayTasks.forEach(t => {
-          chips.push({ type: 'task', text: t.title || '(無題)' });
+          chips.push({
+            type: 'task',
+            text: t.title || '(無題)',
+            style: getGoogleEventChipStyle(t.colorId)
+          });
         });
 
         const MAX_CHIPS = 3;
         let chipsHtml = '';
         chips.slice(0, MAX_CHIPS).forEach(ch => {
-          chipsHtml += `<div class="m-chip ${ch.type}">${escapeHtml(ch.text)}</div>`;
+          const stAttr = ch.style ? ` style="${ch.style}"` : '';
+          chipsHtml += `<div class="m-chip ${ch.type}"${stAttr}>${escapeHtml(ch.text)}</div>`;
         });
         if (chips.length > MAX_CHIPS) {
           chipsHtml += `<div class="m-chip more">+${chips.length - MAX_CHIPS}件</div>`;
@@ -4614,25 +4661,23 @@
     }
 
     // =========================================================================
-    // Android「戻る」操作の安全ガード＆階層スタック管理（アプリ落ち防止）
+    // Android「戻る」操作の安全ガード＆階層スタック管理（アプリ落ち完全防止）
     // =========================================================================
     let modalStack = [];
 
-    function ensureHistoryBaseGuard() {
-      if (!history.state || !history.state.baseGuard) {
-        history.replaceState({ baseGuard: true }, '');
-        history.pushState({ stackDepth: 0, layer: 'root' }, '');
-      }
+    function armBackButtonTrap() {
+      try {
+        history.pushState({ trap: true, ts: Date.now() }, '');
+      } catch (e) {}
     }
 
     function pushOverlayLayer(layerName) {
-      ensureHistoryBaseGuard();
       const idx = modalStack.indexOf(layerName);
       if (idx !== -1) {
         modalStack.splice(idx, 1);
       }
       modalStack.push(layerName);
-      history.pushState({ stackDepth: modalStack.length, layer: layerName }, '');
+      armBackButtonTrap();
     }
 
     function hideOverlayDomOnly(layerName) {
@@ -4676,8 +4721,15 @@
       hideOverlayDomOnly('inputMiniCal');
     }
 
+    document.addEventListener('pointerdown', () => {
+      if (!history.state || !history.state.trap) {
+        armBackButtonTrap();
+      }
+    }, { once: true, passive: true });
+
     window.addEventListener('popstate', () => {
-      // 1. 開いているモーダルや入力ミニカレンダーがあれば最前面を1つ閉じる
+      armBackButtonTrap();
+
       while (modalStack.length > 0) {
         const topLayer = modalStack.pop();
         const isStillOpen =
@@ -4689,21 +4741,14 @@
 
         hideOverlayDomOnly(topLayer);
         if (isStillOpen) {
-          history.pushState({ stackDepth: modalStack.length, layer: 'guard' }, '');
           return;
         }
       }
 
-      // 2. デフォルトページ以外のページにいる場合はデフォルトページへ戻す
       const defIdx = getDefaultPaneIndex();
       if (currentAppPaneIndex !== defIdx) {
         setAppPaneIndex(defIdx, true);
-        history.pushState({ stackDepth: 0, layer: 'guard' }, '');
-        return;
       }
-
-      // 3. すでにデフォルトページにいる場合もアプリが落ちないようガード履歴を再設定
-      history.pushState({ stackDepth: 0, layer: 'guard' }, '');
     });
 
     // =========================================================================
@@ -4748,7 +4793,7 @@
     }
 
     window.onload = () => {
-      ensureHistoryBaseGuard();
+      armBackButtonTrap();
       applyAppearanceSettings();
       applyPageOrderLayout();
       setAppPaneIndex(getDefaultPaneIndex(), false);
@@ -4784,6 +4829,7 @@
 
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
+        armBackButtonTrap();
         consumeNativeTokenFromHash();
         googleAccessToken = localStorage.getItem(STORAGE_KEY_ACCESS_TOKEN) || '';
         const exp = Number(localStorage.getItem(STORAGE_KEY_TOKEN_EXP) || '0');
@@ -4832,7 +4878,6 @@
       if (!sel) return;
       taskSortOrder = sel.value;
       localStorage.setItem(STORAGE_KEY_SORT_ORDER, taskSortOrder);
-      // 並び順を明示変更した場合は、対象日付のカスタム手動順をクリアして選択した並び順を反映
       if (confirm('手動で並び替えた順番をリセットして、選択した並び順に切り替えますか？')) {
         customTaskOrderMap = {};
         saveCustomTaskOrderMap();
@@ -5910,7 +5955,6 @@
         const dateCmp = (a.dateInput || '').localeCompare(b.dateInput || '');
         if (dateCmp !== 0) return dateCmp;
 
-        // 同じ日付内で長押し並び替え済みの順序があれば最優先で適用
         const dayOrder = customTaskOrderMap[a.dateInput];
         if (Array.isArray(dayOrder) && dayOrder.length > 0) {
           const ia = dayOrder.indexOf(a.id);
@@ -5966,10 +6010,11 @@
     }
 
     // =========================================================================
-    // 未完了タスクの長押しドラッグ＆ドロップ並び替え（同じ日付内）
+    // 未完了タスクの滑らかな長押しドラッグ＆ドロップ並び替え（60fps translate3d）
     // =========================================================================
     function initActiveTaskLongPressDrag() {
       const paneActive = document.getElementById('paneActive');
+      const mainPane = document.getElementById('mainAppPane');
       if (!paneActive || taskSortOrder === 'flat_title') return;
 
       const items = paneActive.querySelectorAll('.task-item[data-task-id]');
@@ -5977,12 +6022,82 @@
         let pressTimer = null;
         let startX = 0;
         let startY = 0;
+        let lastY = 0;
         let dragActive = false;
+        let groupEls = [];
+        let itemSlots = [];
+        let originIndex = 0;
+        let currentTargetIndex = 0;
+        let itemHeightWithGap = 64;
+        let autoScrollRaf = null;
 
         const cancelTimer = () => {
           if (pressTimer) {
             clearTimeout(pressTimer);
             pressTimer = null;
+          }
+        };
+
+        const stopAutoScroll = () => {
+          if (autoScrollRaf) {
+            cancelAnimationFrame(autoScrollRaf);
+            autoScrollRaf = null;
+          }
+        };
+
+        const runAutoScroll = () => {
+          if (!dragActive || !mainPane) return;
+          const vh = window.innerHeight;
+          const topZone = 175;
+          const bottomZone = vh - 110;
+          let scrollStep = 0;
+
+          if (lastY < topZone) {
+            scrollStep = -Math.min(10, Math.ceil((topZone - lastY) / 10));
+          } else if (lastY > bottomZone) {
+            scrollStep = Math.min(10, Math.ceil((lastY - bottomZone) / 10));
+          }
+
+          if (scrollStep !== 0) {
+            const prevScroll = mainPane.scrollTop;
+            mainPane.scrollTop += scrollStep;
+            const actualDelta = mainPane.scrollTop - prevScroll;
+            if (actualDelta !== 0) {
+              startY -= actualDelta;
+              updateDragTransforms(lastY);
+            }
+          }
+          autoScrollRaf = requestAnimationFrame(runAutoScroll);
+        };
+
+        const updateDragTransforms = (clientY) => {
+          const dy = clientY - startY;
+          item.style.transform = `translate3d(0, ${dy}px, 0) scale(1.025)`;
+
+          const draggedCenterY = itemSlots[originIndex].midY + dy;
+          let nextTarget = originIndex;
+
+          for (let i = 0; i < itemSlots.length; i++) {
+            if (draggedCenterY > itemSlots[i].midY) {
+              nextTarget = i;
+            }
+          }
+          currentTargetIndex = nextTarget;
+
+          for (let i = 0; i < groupEls.length; i++) {
+            const el = groupEls[i];
+            if (el === item) continue;
+            let shiftY = 0;
+            if (originIndex < currentTargetIndex) {
+              if (i > originIndex && i <= currentTargetIndex) {
+                shiftY = -itemHeightWithGap;
+              }
+            } else if (originIndex > currentTargetIndex) {
+              if (i >= currentTargetIndex && i < originIndex) {
+                shiftY = itemHeightWithGap;
+              }
+            }
+            el.style.transform = shiftY !== 0 ? `translate3d(0, ${shiftY}px, 0)` : '';
           }
         };
 
@@ -5992,16 +6107,38 @@
 
           startX = e.touches[0].clientX;
           startY = e.touches[0].clientY;
+          lastY = startY;
           dragActive = false;
 
           pressTimer = setTimeout(() => {
+            const dateKey = item.dataset.dateKey;
+            groupEls = [...paneActive.querySelectorAll(`.task-item[data-date-key="${dateKey}"]`)];
+            if (groupEls.length <= 1) return;
+
             dragActive = true;
             isTaskDragging = true;
+            originIndex = groupEls.indexOf(item);
+            currentTargetIndex = originIndex;
+
+            itemSlots = groupEls.map(el => {
+              const r = el.getBoundingClientRect();
+              return { top: r.top, height: r.height, midY: r.top + r.height / 2 };
+            });
+
+            if (itemSlots.length >= 2) {
+              itemHeightWithGap = itemSlots[1].top - itemSlots[0].top;
+            } else {
+              itemHeightWithGap = itemSlots[0].height + 8;
+            }
+
             item.classList.add('dragging-active');
+            item.style.transform = 'translate3d(0, 0, 0) scale(1.025)';
+
             if (navigator.vibrate) {
               try { navigator.vibrate(25); } catch (err) {}
             }
-          }, 380);
+            autoScrollRaf = requestAnimationFrame(runAutoScroll);
+          }, 340);
         }, { passive: true });
 
         item.addEventListener('touchmove', (e) => {
@@ -6017,29 +6154,36 @@
           }
 
           e.preventDefault();
-          const touchY = e.touches[0].clientY;
-          const dateKey = item.dataset.dateKey;
-          const siblings = [...paneActive.querySelectorAll(`.task-item[data-date-key="${dateKey}"]`)];
-
-          for (const sib of siblings) {
-            if (sib === item) continue;
-            const rect = sib.getBoundingClientRect();
-            const midY = rect.top + rect.height / 2;
-            if (touchY < midY && item.compareDocumentPosition(sib) & Node.DOCUMENT_POSITION_PRECEDING) {
-              paneActive.insertBefore(item, sib);
-              break;
-            } else if (touchY > midY && item.compareDocumentPosition(sib) & Node.DOCUMENT_POSITION_FOLLOWING) {
-              paneActive.insertBefore(item, sib.nextSibling);
-              break;
-            }
-          }
+          lastY = e.touches[0].clientY;
+          updateDragTransforms(lastY);
         }, { passive: false });
 
         const finishDrag = () => {
           cancelTimer();
           if (!dragActive) return;
           dragActive = false;
+          stopAutoScroll();
+
+          groupEls.forEach(el => {
+            el.style.transition = 'none';
+            el.style.transform = '';
+          });
           item.classList.remove('dragging-active');
+
+          if (originIndex !== currentTargetIndex && groupEls[currentTargetIndex]) {
+            const targetEl = groupEls[currentTargetIndex];
+            if (originIndex < currentTargetIndex) {
+              paneActive.insertBefore(item, targetEl.nextSibling);
+            } else {
+              paneActive.insertBefore(item, targetEl);
+            }
+          }
+
+          requestAnimationFrame(() => {
+            groupEls.forEach(el => {
+              el.style.transition = '';
+            });
+          });
 
           const dateKey = item.dataset.dateKey;
           if (dateKey) {
