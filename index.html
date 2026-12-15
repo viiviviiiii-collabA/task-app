@@ -14,7 +14,6 @@
   <style>
     :root {
       color-scheme: dark;
-      /* 背景テーマ変数（デフォルト：ダーク） */
       --bg-main: #121212;
       --bg-card: #1e1e1e;
       --bg-card-hover: #262626;
@@ -30,7 +29,6 @@
       --text-muted: #9aa0a6;
       --text-dim: #757575;
 
-      /* アクセントカラー変数（デフォルト：青色） */
       --accent: #4fc3f7;
       --accent-soft: #8ab4f8;
       --accent-btn-bg: #0288d1;
@@ -79,10 +77,7 @@
       opacity: 1;
     }
 
-    /* =====================================================================
-       アプリ全体3ペインスワイプ構造（300vw：左2ペイン ＋ 右端メイン画面）
-       ※下部入力バーは外側に固定配置するためスワイプしても動かない
-       ===================================================================== */
+    /* アプリ全体3ペインスワイプ構造 */
     .app-viewport {
       width: 100vw;
       height: 100dvh;
@@ -106,9 +101,7 @@
       -webkit-overflow-scrolling: touch;
     }
 
-    /* =====================================================================
-       フルタスク／2週間全予定一覧ペイン（チェックボックスなし ＋ 多彩なソート）
-       ===================================================================== */
+    /* フルタスク／2週間全予定一覧ペイン */
     .full-agenda-pane {
       background: var(--bg-main);
       display: flex;
@@ -234,9 +227,7 @@
       text-align: right;
     }
 
-    /* =====================================================================
-       画面全体の月間Googleカレンダーペイン
-       ===================================================================== */
+    /* 画面全体の月間Googleカレンダーペイン */
     .month-cal-pane {
       background: var(--bg-main);
       display: flex;
@@ -714,7 +705,7 @@
       margin: 0 auto;
     }
 
-    /* 上部一括操作バナー（期限切れ＝赤系 / 17時以降の今日タスク＝アクセント系） */
+    /* 上部一括操作バナー */
     .bulk-action-bar {
       display: flex;
       align-items: center;
@@ -766,7 +757,7 @@
       background: var(--accent-btn-hover);
     }
 
-    /* 日付区切り線（タップで予定詳細モーダル表示） */
+    /* 日付区切り線 */
     .date-divider {
       display: flex;
       align-items: center;
@@ -993,7 +984,7 @@
       margin: 8px 0 12px 0;
     }
 
-    /* 下部固定の入力エリア＋入力時ポップアップミニカレンダー＋休日警告バー */
+    /* 下部固定の入力エリア */
     .input-bar-wrapper {
       position: fixed;
       bottom: 0;
@@ -1164,7 +1155,7 @@
       line-height: 1.6;
     }
 
-    /* モーダルダイアログ共通（重ね表示できるよう上位z-indexに設定） */
+    /* モーダルダイアログ共通 */
     .modal-overlay {
       position: fixed;
       inset: 0;
@@ -1298,6 +1289,28 @@
       border-radius: 50%;
       border: 1px solid rgba(128, 128, 128, 0.55);
       flex-shrink: 0;
+    }
+
+    /* 色分け濃さ設定の2列グリッド */
+    .opacity-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .opacity-col label {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      display: block;
+      font-weight: bold;
+    }
+    .opacity-col select {
+      width: 100%;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: bold;
+      cursor: pointer;
     }
 
     /* 詳細追加モーダル内の予定カラーピッカー */
@@ -1797,11 +1810,11 @@
   <!-- 引っ張って更新インジケーター -->
   <div id="ptrIndicator" class="ptr-indicator">↓ 引っ張って更新</div>
 
-  <!-- 3ペイン横スワイプ領域（フルタスク2週間一覧 / フル月間カレンダー / メインタスク画面） -->
+  <!-- 3ペイン横スワイプ領域（フルタスク2週間一覧 / フル月間カレンダー / メイン未完了タスク画面） -->
   <div id="appViewport" class="app-viewport">
     <div id="appTrack" class="app-track">
 
-      <!-- ペインA：フルタスク＆2週間全予定一覧（チェックボックスなし ＋ ソート機能） -->
+      <!-- ペイン1：フルタスク＆2週間全予定一覧（チェックボックスなし ＋ ソート機能） -->
       <section id="fullAgendaPane" class="app-pane full-agenda-pane">
         <div class="agenda-top">
           <div class="agenda-top-inner">
@@ -1832,7 +1845,7 @@
         <div id="fullAgendaBody" class="agenda-body"></div>
       </section>
 
-      <!-- ペインB：画面全体の月間Googleカレンダー -->
+      <!-- ペイン2：画面全体の月間Googleカレンダー -->
       <section id="monthCalendarPane" class="app-pane month-cal-pane">
         <div class="month-cal-top">
           <div class="month-cal-top-inner">
@@ -1861,7 +1874,7 @@
         </div>
       </section>
 
-      <!-- ペインC（初期表示・右端）：ミニカレンダー＆3タブ＋タスク一覧 -->
+      <!-- ペイン3：メイン（ミニカレンダー＆3タブ＋未完了タスク一覧） -->
       <section id="mainAppPane" class="app-pane">
         <!-- 上部固定：今日から3週間（21日間）の横スクロールカレンダー＆3タブ -->
         <div class="week-cal-wrapper">
@@ -1869,7 +1882,7 @@
             <div class="week-cal-header">
               <span id="holidayNote" class="holiday-note"></span>
               <div class="header-actions">
-                <button type="button" id="firstLeftShortcutBtn" class="icon-header-btn" title="フルカレンダー" onclick="openFirstLeftPane()">📅</button>
+                <span id="mainNavBtns" style="display:inline-flex; gap:5px;"></span>
                 <button type="button" id="skipToggleBtn" class="skip-toggle-btn" title="「翌」ボタンで土日祝・休日をスキップして翌営業日へ送る設定" onclick="toggleSkipHolidays()">翌:営業日</button>
                 <button type="button" id="settingsBtn" class="icon-header-btn" title="設定" onclick="openSettingsModal()">⚙</button>
               </div>
@@ -1902,7 +1915,7 @@
     </div>
   </div>
 
-  <!-- 下部固定：入力時ミニカレンダー＋休日警告＋入力バー（スワイプしても動かない） -->
+  <!-- 下部固定：入力時ミニカレンダー＋休日警告＋入力バー -->
   <div id="inputBarWrapper" class="input-bar-wrapper">
     <div id="inputMiniCal" class="input-mini-cal">
       <div class="input-mini-cal-top">
@@ -1920,7 +1933,7 @@
     </div>
   </div>
 
-  <!-- 詳細な予定・タスク新規作成モーダル（「詳細」ボタン押下時） -->
+  <!-- 詳細な予定・タスク新規作成モーダル -->
   <div id="createDetailModal" class="modal-overlay" onclick="closeCreateDetailOnBg(event)">
     <div class="modal-box">
       <h3 class="modal-title" style="margin-bottom: 16px;">予定・タスクの詳細追加</h3>
@@ -1990,7 +2003,7 @@
     </div>
   </div>
 
-  <!-- 上部ミニカレンダー・日付区切り線・月間カレンダータップ時の「その日のカレンダー予定」詳細モーダル -->
+  <!-- 日付詳細モーダル -->
   <div id="dayEventsModal" class="modal-overlay" onclick="closeDayEventsOnBg(event)">
     <div class="modal-box">
       <div class="day-detail-header">
@@ -2005,7 +2018,7 @@
     </div>
   </div>
 
-  <!-- 設定モーダル（Googleアカウント管理 ＋ テーマ・配色 ＋ 画面配置 ＋ ソート設定 ＋ ミニカレンダー色分けルール） -->
+  <!-- 設定モーダル -->
   <div id="settingsModal" class="modal-overlay" onclick="closeSettingsOnBg(event)">
     <div class="modal-box">
       <h3 class="modal-title">設定</h3>
@@ -2037,26 +2050,64 @@
       <hr class="modal-section-divider">
 
       <div class="form-group">
-        <label for="settingLeftPaneOrder">左スワイプ時の画面並び順（フルカレンダーとフルタスク一覧）</label>
-        <select id="settingLeftPaneOrder" onchange="changeLeftPaneOrder()">
-          <option value="agenda_cal">標準（フルタスク一覧 ← フルカレンダー ← メイン）</option>
-          <option value="cal_agenda">入れ替え（フルカレンダー ← フルタスク一覧 ← メイン）</option>
+        <label for="settingPageOrder">ページの横並び順（左 ｜ 中央 ｜ 右）</label>
+        <select id="settingPageOrder" onchange="changePageOrder()">
+          <option value="agenda_cal_main">フルタスク一覧 ｜ フルカレンダー ｜ メイン（未完了）</option>
+          <option value="cal_agenda_main">フルカレンダー ｜ フルタスク一覧 ｜ メイン（未完了）</option>
+          <option value="cal_main_agenda">フルカレンダー ｜ メイン（未完了） ｜ フルタスク一覧</option>
+          <option value="agenda_main_cal">フルタスク一覧 ｜ メイン（未完了） ｜ フルカレンダー</option>
+          <option value="main_cal_agenda">メイン（未完了） ｜ フルカレンダー ｜ フルタスク一覧</option>
+          <option value="main_agenda_cal">メイン（未完了） ｜ フルタスク一覧 ｜ フルカレンダー</option>
         </select>
       </div>
 
       <div class="form-group">
-        <label for="settingSortOrder">タスクの表示順（同じ日付内）</label>
+        <label for="settingDefaultPage">起動時のデフォルトページ</label>
+        <select id="settingDefaultPage" onchange="changeDefaultPage()">
+          <option value="main">メイン（未完了タスク）</option>
+          <option value="cal">フルカレンダー（月間）</option>
+          <option value="agenda">フルタスク一覧（2週間）</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="settingSortOrder">未完了タスク内の表示順</label>
         <select id="settingSortOrder" onchange="changeTaskSortOrder()">
-          <option value="timed_first">時間指定を先・終日を下に表示</option>
-          <option value="allday_first">終日を先・時間指定を下に表示</option>
+          <option value="timed_first">日付順（時間指定を先・終日を下に表示）</option>
+          <option value="allday_first">日付順（終日を先・時間指定を下に表示）</option>
+          <option value="title_asc">日付順（タイトル順・あいうえお順）</option>
+          <option value="created_asc">日付順（登録した順・古い順）</option>
+          <option value="created_desc">日付順（登録した順・新しい順）</option>
+          <option value="overdue_timed">日付順（期限切れ → 時間指定 → 終日）</option>
+          <option value="flat_title">日付グループなし（全件タイトル順）</option>
         </select>
       </div>
 
       <hr class="modal-section-divider">
 
       <div class="form-group">
-        <label>ミニカレンダー色分けルール（特定の予定がある日のセル色）</label>
+        <label>ミニカレンダー・フルカレンダー色分けルール</label>
         <p class="modal-subtitle" style="margin-bottom: 8px;">対象カレンダーとキーワードを指定すると、該当する予定がある日のセル色とヘッダー予定文字色が変わります（上から順に優先）。</p>
+        <div class="opacity-grid">
+          <div class="opacity-col">
+            <label for="settingMiniCalOpacity">ミニカレンダーの色の濃さ</label>
+            <select id="settingMiniCalOpacity" onchange="changeCalColorOpacity()">
+              <option value="light">薄め</option>
+              <option value="normal">標準</option>
+              <option value="dark">濃いめ</option>
+              <option value="strong">特濃</option>
+            </select>
+          </div>
+          <div class="opacity-col">
+            <label for="settingFullCalOpacity">フルカレンダーの色の濃さ</label>
+            <select id="settingFullCalOpacity" onchange="changeCalColorOpacity()">
+              <option value="light">薄め</option>
+              <option value="normal">標準</option>
+              <option value="dark">濃いめ</option>
+              <option value="strong">特濃</option>
+            </select>
+          </div>
+        </div>
         <div class="color-rule-form-stack">
           <div class="color-rule-top-row">
             <select id="newRuleTarget" title="対象カレンダーの選択"></select>
@@ -2085,7 +2136,7 @@
     </div>
   </div>
 
-  <!-- タスク・予定編集用モーダルダイアログ（終了時刻チェックボックス対応） -->
+  <!-- タスク・予定編集用モーダルダイアログ -->
   <div id="editModal" class="modal-overlay" onclick="closeModalOnBg(event)">
     <div class="modal-box">
       <h3 id="editModalTitle" class="modal-title" style="margin-bottom: 16px;">タスクの編集</h3>
@@ -2137,15 +2188,13 @@
     const GOOGLE_CLIENT_ID = '821002328099-qmelbeh0j64ibnuuae21h6fi2lh02r95.apps.googleusercontent.com';
     const CALENDAR_SCOPES  = 'https://www.googleapis.com/auth/calendar';
 
-    // Googleカレンダーの色定数（カラーID）
-    const COLOR_PEACOCK   = '7'; // ピーコック（未完了タスク）
-    const COLOR_GRAPE     = '3'; // グレープ（＠付き予定）
-    const COLOR_FLAMINGO  = '4'; // フラミンゴ（削除済み・ゴミ箱）
-    const COLOR_GRAPHITE  = '8'; // グラファイト（完了済み）
+    const COLOR_PEACOCK   = '7';
+    const COLOR_GRAPE     = '3';
+    const COLOR_FLAMINGO  = '4';
+    const COLOR_GRAPHITE  = '8';
     const DELETED_PREFIX  = '[削除] ';
     const HOLIDAY_CALENDAR_ID = 'ja.japanese#holiday@group.v.calendar.google.com';
 
-    // Googleカレンダー標準予定カラー一覧（1〜11）
     const GOOGLE_EVENT_COLORS = [
       { id: '',   name: 'デフォルト色', hex: '' },
       { id: '1',  name: 'ラベンダー',   hex: '#7986cb' },
@@ -2162,7 +2211,6 @@
     ];
     let selectedCreateColorId = '';
 
-    // localStorage 保存キー
     const STORAGE_KEY_ACCESS_TOKEN    = 'task_pwa_oauth_token';
     const STORAGE_KEY_TOKEN_EXP       = 'task_pwa_oauth_exp';
     const STORAGE_KEY_USER_EMAIL      = 'task_pwa_user_email';
@@ -2171,11 +2219,13 @@
     const STORAGE_KEY_SORT_ORDER      = 'task_pwa_sort_order';
     const STORAGE_KEY_BG_THEME        = 'task_pwa_bg_theme';
     const STORAGE_KEY_ACCENT_COLOR    = 'task_pwa_accent_color';
-    const STORAGE_KEY_LEFT_PANE_ORDER = 'task_pwa_left_pane_order';
+    const STORAGE_KEY_PAGE_ORDER      = 'task_pwa_page_order_v2';
+    const STORAGE_KEY_DEFAULT_PAGE    = 'task_pwa_default_page';
     const STORAGE_KEY_AGENDA_SORT     = 'task_pwa_agenda_sort';
     const STORAGE_KEY_AGENDA_FILTER   = 'task_pwa_agenda_filter';
+    const STORAGE_KEY_MINI_OPACITY    = 'task_pwa_mini_cal_opacity';
+    const STORAGE_KEY_FULL_OPACITY    = 'task_pwa_full_cal_opacity';
 
-    // 背景テーマ定義（ダーク / 白 / 黒）
     const BG_THEMES = {
       dark: {
         label: 'ダーク',
@@ -2242,7 +2292,6 @@
       }
     };
 
-    // アクセントカラー定義（青色 / 白 / 赤 / 灰色 / ピンク / 黄色 / 緑色 / オレンジ）
     const ACCENT_COLORS = {
       blue:   { label: '青色',     swatch: '#4fc3f7', darkText: '#4fc3f7', darkSoft: '#8ab4f8', lightText: '#0277bd', lightSoft: '#1976d2', btnBg: '#0288d1', btnHover: '#039be5', btnText: '#ffffff', rgb: '79, 195, 247',  darkPill: '#1e293b', lightPill: '#e1f5fe' },
       white:  { label: '白',       swatch: '#ffffff', darkText: '#ffffff', darkSoft: '#e0e0e0', lightText: '#212121', lightSoft: '#424242', btnBg: '#f5f5f5', btnHover: '#e0e0e0', btnText: '#121212', rgb: '245, 245, 245', darkPill: '#2a2a2a', lightPill: '#e0e0e0' },
@@ -2347,16 +2396,30 @@
 
     const HOLIDAY_TEXT_COLOR = '#ff6b6b';
 
+    // 色分けルール用プリセット（RGB値を持ち、ミニ・フルそれぞれの濃さレベルで透過度を計算）
     const CAL_COLOR_PRESETS = {
-      green:  { label: '緑',     bg: 'rgba(76, 175, 80, 0.24)',  border: '#66bb6a', swatch: '#66bb6a', text: '#66bb6a' },
-      purple: { label: '紫',     bg: 'rgba(171, 71, 188, 0.26)', border: '#ba68c8', swatch: '#ba68c8', text: '#ce93d8' },
-      orange: { label: '橙',     bg: 'rgba(255, 152, 0, 0.24)',  border: '#ffa726', swatch: '#ffa726', text: '#ffb74d' },
-      yellow: { label: '黄',     bg: 'rgba(253, 216, 53, 0.22)', border: '#fdd835', swatch: '#fdd835', text: '#f9a825' },
-      pink:   { label: 'ピンク', bg: 'rgba(236, 64, 122, 0.25)', border: '#f06292', swatch: '#f06292', text: '#f48fb1' },
-      cyan:   { label: '水色',   bg: 'rgba(38, 198, 218, 0.24)', border: '#26c6da', swatch: '#26c6da', text: '#26c6da' },
-      blue:   { label: '青',     bg: 'rgba(30, 136, 229, 0.28)', border: '#42a5f5', swatch: '#42a5f5', text: '#42a5f5' },
-      red:    { label: '赤',     bg: 'rgba(239, 83, 80, 0.25)',  border: '#ef5350', swatch: '#ef5350', text: '#ff6b6b' }
+      green:  { label: '緑',     rgb: '76, 175, 80',   border: '#66bb6a', swatch: '#66bb6a', text: '#66bb6a' },
+      purple: { label: '紫',     rgb: '171, 71, 188',  border: '#ba68c8', swatch: '#ba68c8', text: '#ce93d8' },
+      orange: { label: '橙',     rgb: '255, 152, 0',   border: '#ffa726', swatch: '#ffa726', text: '#ffb74d' },
+      yellow: { label: '黄',     rgb: '253, 216, 53',  border: '#fdd835', swatch: '#fdd835', text: '#f9a825' },
+      pink:   { label: 'ピンク', rgb: '236, 64, 122',  border: '#f06292', swatch: '#f06292', text: '#f48fb1' },
+      cyan:   { label: '水色',   rgb: '38, 198, 218',  border: '#26c6da', swatch: '#26c6da', text: '#26c6da' },
+      blue:   { label: '青',     rgb: '30, 136, 229',  border: '#42a5f5', swatch: '#42a5f5', text: '#42a5f5' },
+      red:    { label: '赤',     rgb: '239, 83, 80',   border: '#ef5350', swatch: '#ef5350', text: '#ff6b6b' }
     };
+
+    const OPACITY_LEVELS = {
+      light:  { alpha: 0.13, borderWidth: '1px' },
+      normal: { alpha: 0.25, borderWidth: '1px' },
+      dark:   { alpha: 0.42, borderWidth: '1.5px' },
+      strong: { alpha: 0.62, borderWidth: '2px' }
+    };
+
+    let miniCalOpacity = localStorage.getItem(STORAGE_KEY_MINI_OPACITY) || 'normal';
+    if (!OPACITY_LEVELS[miniCalOpacity]) miniCalOpacity = 'normal';
+
+    let fullCalOpacity = localStorage.getItem(STORAGE_KEY_FULL_OPACITY) || 'normal';
+    if (!OPACITY_LEVELS[fullCalOpacity]) fullCalOpacity = 'normal';
 
     const TAB_ORDER = ['active', 'completed', 'deleted'];
     let currentTab = 'active';
@@ -2378,24 +2441,36 @@
     let weekDatesList = [];
     let lastSyncTime = 0;
 
-    // 月間カレンダーの表示年月
     const _initNow = new Date();
     let monthCalYear = _initNow.getFullYear();
-    let monthCalMonth = _initNow.getMonth(); // 0-11
+    let monthCalMonth = _initNow.getMonth();
 
-    // 3ペイン構成（0: 最左ペイン / 1: 中央左ペイン / 2: 右端メイン画面）
-    let leftPaneOrder = localStorage.getItem(STORAGE_KEY_LEFT_PANE_ORDER) || 'agenda_cal';
-    if (leftPaneOrder !== 'agenda_cal' && leftPaneOrder !== 'cal_agenda') {
-      leftPaneOrder = 'agenda_cal';
+    // 3ページ構成（agenda: フルタスク一覧 / cal: フルカレンダー / main: 未完了タスク）
+    const VALID_PAGE_ORDERS = [
+      'agenda_cal_main',
+      'cal_agenda_main',
+      'cal_main_agenda',
+      'agenda_main_cal',
+      'main_cal_agenda',
+      'main_agenda_cal'
+    ];
+    let pageOrder = localStorage.getItem(STORAGE_KEY_PAGE_ORDER) || 'agenda_cal_main';
+    if (!VALID_PAGE_ORDERS.includes(pageOrder)) {
+      pageOrder = 'agenda_cal_main';
     }
-    let currentAppPaneIndex = 2; // 2 = メイン画面
+
+    let defaultPage = localStorage.getItem(STORAGE_KEY_DEFAULT_PAGE) || 'main';
+    if (!['main', 'cal', 'agenda'].includes(defaultPage)) {
+      defaultPage = 'main';
+    }
+    let currentAppPaneIndex = 2;
 
     let tokenClient = null;
     let googleAccessToken = '';
     let skipHolidaysOnPostpone = localStorage.getItem('skipHolidaysOnPostpone') !== 'false';
 
     // =========================================================================
-    // Android (TWA) ネイティブ発行トークンのハッシュ受信（起動時即実行）
+    // Android (TWA) ネイティブ発行トークンのハッシュ受信
     // =========================================================================
     function consumeNativeTokenFromHash() {
       try {
@@ -2484,7 +2559,7 @@
     function showLoginOverlay() {
       modalStack = [];
       ['createDetailModal', 'editModal', 'dayEventsModal', 'settingsModal', 'inputMiniCal'].forEach(hideOverlayDomOnly);
-      setAppPaneIndex(2, false);
+      setAppPaneIndex(getDefaultPaneIndex(), false);
       document.getElementById('loginOverlay').classList.add('open');
     }
 
@@ -2553,6 +2628,9 @@
       if (res.status === 204) return null;
       const data = await res.json();
       if (!res.ok) {
+        if (res.status === 403 && method === 'POST') {
+          throw new Error('このカレンダーへの書き込み権限がないか、認証スコープが不足しています（設定の「アカウント切替」から再ログインをお試しください）。');
+        }
         throw new Error((data.error && data.error.message) || 'Google Calendar API エラー');
       }
       return data;
@@ -2742,13 +2820,14 @@
 
       const subCalendars = allCalEntries.filter(c => !c.primary && c.id !== HOLIDAY_CALENDAR_ID);
       subCalendars.forEach(c => {
-        const role = c.accessRole || '';
+        const role = String(c.accessRole || '').toLowerCase();
         const canWrite = (role === 'owner' || role === 'writer');
         calendars.push({
           id: c.id,
           name: c.summaryOverride || c.summary || '無題のカレンダー',
           isPrimary: false,
-          canWrite: canWrite
+          canWrite: canWrite,
+          accessRole: role
         });
       });
 
@@ -2777,7 +2856,7 @@
       eventsByCalendar[primaryCalId] = {};
       rawPrimaryEventsMap = {};
 
-      primaryEvents.forEach(ev => {
+      primaryEvents.forEach((ev, idx) => {
         if (ev.status === 'cancelled') return;
         rawPrimaryEventsMap[ev.id] = ev;
 
@@ -2789,6 +2868,7 @@
         const startTs = startDate.getTime();
         const endTs = endDate.getTime();
         const dateInput = isAllDay ? ev.start.date : extractYMDFromISO(ev.start.dateTime);
+        const createdTs = ev.created ? new Date(ev.created).getTime() : idx;
 
         const isCompleted = (color === COLOR_GRAPHITE);
         const isActive    = (color === COLOR_PEACOCK);
@@ -2848,7 +2928,8 @@
           isCompleted: isCompleted,
           isDeleted: isDeleted,
           isOverdue: isActive && (dayTimestamp < todayStart),
-          timestamp: startTs
+          timestamp: startTs,
+          createdTs: createdTs
         });
       });
 
@@ -2914,7 +2995,7 @@
     }
 
     // =========================================================================
-    // 引っ張って更新（Pull-to-Refresh：最上部で下スワイプ時に最新同期）
+    // 引っ張って更新（Pull-to-Refresh）
     // =========================================================================
     function initPullToRefresh() {
       const indicator = document.getElementById('ptrIndicator');
@@ -3017,72 +3098,85 @@
     }
 
     // =========================================================================
-    // 3ペイン構成（フルタスク2週間一覧 / フル月間カレンダー / メイン画面）の配置と移動
+    // 3ページ全体の並び順（左・中央・右）＆ デフォルトページ制御
     // =========================================================================
-    function applyLeftPaneOrderLayout() {
-      const track = document.getElementById('appTrack');
-      const agendaPane = document.getElementById('fullAgendaPane');
-      const monthPane = document.getElementById('monthCalendarPane');
-      const mainPane = document.getElementById('mainAppPane');
-      if (!track || !agendaPane || !monthPane || !mainPane) return;
-
-      if (leftPaneOrder === 'cal_agenda') {
-        track.appendChild(monthPane);
-        track.appendChild(agendaPane);
-        track.appendChild(mainPane);
-      } else {
-        track.appendChild(agendaPane);
-        track.appendChild(monthPane);
-        track.appendChild(mainPane);
-      }
-
-      const mainShortcutBtn = document.getElementById('firstLeftShortcutBtn');
-      if (mainShortcutBtn) {
-        if (leftPaneOrder === 'cal_agenda') {
-          mainShortcutBtn.textContent = '📋';
-          mainShortcutBtn.title = '2週間の全予定・タスク一覧';
-        } else {
-          mainShortcutBtn.textContent = '📅';
-          mainShortcutBtn.title = '月間カレンダー';
-        }
-      }
-
-      const agendaNav = document.getElementById('agendaNavBtns');
-      if (agendaNav) {
-        if (leftPaneOrder === 'cal_agenda') {
-          agendaNav.innerHTML = `
-            <button type="button" class="month-nav-btn" onclick="goToAppPane(0)">← 📅</button>
-            <button type="button" class="month-back-btn" onclick="closeLeftOverlayPanes()">タスク →</button>
-          `;
-        } else {
-          agendaNav.innerHTML = `
-            <button type="button" class="month-back-btn" onclick="goToAppPane(1)">📅 →</button>
-          `;
-        }
-      }
-
-      const monthRight = document.getElementById('monthCalRightBtns');
-      if (monthRight) {
-        if (leftPaneOrder === 'cal_agenda') {
-          monthRight.innerHTML = `
-            <button type="button" class="month-back-btn" onclick="goToAppPane(1)">📋 →</button>
-          `;
-        } else {
-          monthRight.innerHTML = `
-            <button type="button" class="month-nav-btn" onclick="goToAppPane(0)">← 📋</button>
-            <button type="button" class="month-back-btn" onclick="closeLeftOverlayPanes()">タスク →</button>
-          `;
-        }
-      }
+    function getPageKeysArray() {
+      return pageOrder.split('_'); // 例: ['agenda', 'cal', 'main']
     }
 
-    function changeLeftPaneOrder() {
-      const sel = document.getElementById('settingLeftPaneOrder');
+    function getPaneIndexForPage(pageKey) {
+      const idx = getPageKeysArray().indexOf(pageKey);
+      return idx >= 0 ? idx : 0;
+    }
+
+    function getDefaultPaneIndex() {
+      return getPaneIndexForPage(defaultPage);
+    }
+
+    function getCurrentPageKey() {
+      return getPageKeysArray()[currentAppPaneIndex] || 'main';
+    }
+
+    function getPageShortBadge(pageKey) {
+      if (pageKey === 'cal') return '📅';
+      if (pageKey === 'agenda') return '📋';
+      return '✓';
+    }
+
+    function applyPageOrderLayout() {
+      const track = document.getElementById('appTrack');
+      const paneMap = {
+        agenda: document.getElementById('fullAgendaPane'),
+        cal:    document.getElementById('monthCalendarPane'),
+        main:   document.getElementById('mainAppPane')
+      };
+      if (!track || !paneMap.agenda || !paneMap.cal || !paneMap.main) return;
+
+      const orderArr = getPageKeysArray();
+      orderArr.forEach(key => {
+        if (paneMap[key]) track.appendChild(paneMap[key]);
+      });
+
+      // 各ページ上部の隣接ページ移動ボタンを並び順に合わせて自動生成
+      const navSlots = {
+        agenda: document.getElementById('agendaNavBtns'),
+        cal:    document.getElementById('monthCalRightBtns'),
+        main:   document.getElementById('mainNavBtns')
+      };
+
+      orderArr.forEach((key, idx) => {
+        const slot = navSlots[key];
+        if (!slot) return;
+        let btnsHtml = '';
+        if (idx > 0) {
+          const leftKey = orderArr[idx - 1];
+          const badge = getPageShortBadge(leftKey);
+          btnsHtml += `<button type="button" class="month-nav-btn" onclick="goToAppPane(${idx - 1})">← ${badge}</button>`;
+        }
+        if (idx < orderArr.length - 1) {
+          const rightKey = orderArr[idx + 1];
+          const badge = getPageShortBadge(rightKey);
+          btnsHtml += `<button type="button" class="month-back-btn" onclick="goToAppPane(${idx + 1})">${badge} →</button>`;
+        }
+        slot.innerHTML = btnsHtml;
+      });
+    }
+
+    function changePageOrder() {
+      const sel = document.getElementById('settingPageOrder');
       if (!sel) return;
-      leftPaneOrder = sel.value;
-      localStorage.setItem(STORAGE_KEY_LEFT_PANE_ORDER, leftPaneOrder);
-      applyLeftPaneOrderLayout();
-      setAppPaneIndex(currentAppPaneIndex, false);
+      const activeKey = getCurrentPageKey();
+      pageOrder = sel.value;
+      localStorage.setItem(STORAGE_KEY_PAGE_ORDER, pageOrder);
+      applyPageOrderLayout();
+      setAppPaneIndex(getPaneIndexForPage(activeKey), false);
+    }
+
+    function changeDefaultPage() {
+      const sel = document.getElementById('settingDefaultPage');
+      if (!sel) return;
+      defaultPage = sel.value;
+      localStorage.setItem(STORAGE_KEY_DEFAULT_PAGE, defaultPage);
     }
 
     function setAppPaneIndex(idx, smooth = true) {
@@ -3100,40 +3194,26 @@
 
     function goToAppPane(targetIndex) {
       const clamped = Math.max(0, Math.min(2, targetIndex));
-      if (clamped === 2) {
-        closeLeftOverlayPanes();
+      const defIdx = getDefaultPaneIndex();
+      if (clamped === defIdx) {
+        requestCloseTopOverlay('nonDefaultPane');
         return;
       }
       clearInputMiniCalSilently();
-      if (clamped === getMonthPaneIndex()) {
+      const targetKey = getPageKeysArray()[clamped];
+      if (targetKey === 'cal') {
         renderMonthCalendar();
-      } else if (clamped === getAgendaPaneIndex()) {
+      } else if (targetKey === 'agenda') {
         renderFullAgendaPane();
       }
       setAppPaneIndex(clamped, true);
-      if (modalStack.indexOf('leftPanes') === -1) {
-        pushOverlayLayer('leftPanes');
+      if (modalStack.indexOf('nonDefaultPane') === -1) {
+        pushOverlayLayer('nonDefaultPane');
       }
     }
 
-    function openFirstLeftPane() {
-      goToAppPane(1);
-    }
-
-    function closeLeftOverlayPanes() {
-      requestCloseTopOverlay('leftPanes');
-    }
-
-    function getMonthPaneIndex() {
-      return (leftPaneOrder === 'cal_agenda') ? 0 : 1;
-    }
-
-    function getAgendaPaneIndex() {
-      return (leftPaneOrder === 'cal_agenda') ? 1 : 0;
-    }
-
     // =========================================================================
-    // 2週間の全予定・タスク一覧（チェックボックスなし ＋ 多彩なソート・絞り込み）
+    // 2週間の全予定・タスク一覧（チェックボックスなし ＋ ソート・絞り込み）
     // =========================================================================
     function changeAgendaSortMode() {
       const sel = document.getElementById('agendaSortSelect');
@@ -3154,7 +3234,6 @@
     function sortAgendaDayEntries(entries) {
       entries.sort((a, b) => {
         if (agendaSortMode === 'date_allday') {
-          // 終日を先、時間指定を後
           const aTimeGroup = a.isAllDay ? 0 : 1;
           const bTimeGroup = b.isAllDay ? 0 : 1;
           if (aTimeGroup !== bTimeGroup) return aTimeGroup - bTimeGroup;
@@ -3165,14 +3244,12 @@
           return a.title.localeCompare(b.title, 'ja');
         }
         if (agendaSortMode === 'date_source_task') {
-          // アプリ登録タスク/予定(0) → 直接記入(1) → 連携カレンダー(2)
           const rank = { 'app-task': 0, 'cal-direct': 1, 'cal-sub': 2 };
           if (rank[a.kind] !== rank[b.kind]) return rank[a.kind] - rank[b.kind];
           if (a.isAllDay !== b.isAllDay) return a.isAllDay ? 1 : -1;
           return a.sortTime.localeCompare(b.sortTime);
         }
         if (agendaSortMode === 'date_source_cal') {
-          // 直接記入(0) → 連携カレンダー(1) → アプリ登録タスク/予定(2)
           const rank = { 'cal-direct': 0, 'cal-sub': 1, 'app-task': 2 };
           if (rank[a.kind] !== rank[b.kind]) return rank[a.kind] - rank[b.kind];
           if (a.isAllDay !== b.isAllDay) return a.isAllDay ? 1 : -1;
@@ -3183,7 +3260,6 @@
           if (titleCmp !== 0) return titleCmp;
           return a.sortTime.localeCompare(b.sortTime);
         }
-        // デフォルト 'date_timed'：時間指定を先、終日を後
         const aTimeGroup = a.isAllDay ? 1 : 0;
         const bTimeGroup = b.isAllDay ? 1 : 0;
         if (aTimeGroup !== bTimeGroup) return aTimeGroup - bTimeGroup;
@@ -3198,7 +3274,6 @@
     function collectAgendaItemsForDay(dateKey, dateLabel) {
       const dayEntries = [];
 
-      // 1. マイカレンダーの直接記入予定
       const directEvs = (currentDirectCalEventsMap && currentDirectCalEventsMap[dateKey]) || [];
       if (agendaFilterMode !== 'task_only') {
         directEvs.forEach(ev => {
@@ -3219,7 +3294,6 @@
           });
         });
 
-        // 2. 連携している他のカレンダー（サブカレンダー）の予定
         (currentCalendarsList || []).forEach(cal => {
           if (cal.isPrimary) return;
           const subEvs = (currentEventsByCalendar && currentEventsByCalendar[cal.id] && currentEventsByCalendar[cal.id][dateKey]) || [];
@@ -3243,7 +3317,6 @@
         });
       }
 
-      // 3. このアプリで登録した予定・タスク（未完了タスク ＋ ＠付きグレープ予定）
       if (agendaFilterMode !== 'cal_only') {
         const primaryAll = (currentCalEventsMap && currentCalEventsMap[dateKey]) || [];
         const directIdSet = new Set(directEvs.map(e => e.id));
@@ -3290,7 +3363,6 @@
       agendaEditableItems = [];
       let html = '';
 
-      // モードA：カレンダー・種別ごとにグループ表示（2週間分を種類ごとにまとめて表示）
       if (agendaSortMode === 'group_calendar') {
         const groupMap = {};
         const groupOrder = [];
@@ -3350,7 +3422,6 @@
         return;
       }
 
-      // モードB：日付ごとの表示（選択したソート順で各日内を並び替え）
       for (let i = 0; i < 14; i++) {
         const d = new Date(baseDate);
         d.setDate(baseDate.getDate() + i);
@@ -3456,7 +3527,7 @@
     }
 
     // =========================================================================
-    // 月間カレンダー描画＆スワイプ切り替え制御
+    // 月間カレンダー描画
     // =========================================================================
     function shiftMonthCalendar(delta) {
       monthCalMonth += delta;
@@ -3507,7 +3578,7 @@
         const isOtherMonth = (cellDate.getMonth() !== monthCalMonth);
         const isToday = (dateKey === todayKey);
         const holidayName = (currentHolidaysMap && currentHolidaysMap[dateKey]) || '';
-        const matchedRule = getMatchedDayColorRule(dateKey);
+        const matchedRule = getMatchedDayColorRule(dateKey, 'full');
 
         const classes = ['m-cell'];
         if (isOtherMonth) classes.push('other-month');
@@ -3518,7 +3589,7 @@
 
         let inlineStyle = '';
         if (matchedRule && !isOtherMonth) {
-          inlineStyle = `background-color: ${matchedRule.bg}; border-color: ${matchedRule.border};`;
+          inlineStyle = `background-color: ${matchedRule.bg}; border-color: ${matchedRule.border}; border-width: ${matchedRule.borderWidth};`;
         }
 
         const chips = [];
@@ -3594,11 +3665,12 @@
         dragging = false;
         startPaneIndex = currentAppPaneIndex;
 
-        if (startPaneIndex < 2) {
+        const currentKey = getPageKeysArray()[startPaneIndex];
+        if (currentKey !== 'main') {
           canStartDrag = true;
         } else {
-          const atLeftEdge = !tabContainer || tabContainer.scrollLeft <= 2;
-          canStartDrag = (currentTab === 'active' && atLeftEdge);
+          // メイン画面では内側の3タブ横スクロールと競合しないよう、タブの端にいるときのみ外枠スワイプを許可
+          canStartDrag = true;
         }
       }, { passive: true });
 
@@ -3612,6 +3684,22 @@
             canStartDrag = false;
             return;
           }
+
+          const currentKey = getPageKeysArray()[startPaneIndex];
+          if (currentKey === 'main' && tabContainer) {
+            const maxScroll = Math.max(0, tabContainer.scrollWidth - tabContainer.clientWidth);
+            // 右へ引っ張る（左のページへ移動）ときは、メイン内の「未完了」タブ左端にいる必要あり
+            if (dx > 14 && (currentTab !== 'active' || tabContainer.scrollLeft > 2)) {
+              canStartDrag = false;
+              return;
+            }
+            // 左へ引っ張る（右のページへ移動）ときは、メイン内の「削除済み」タブ右端にいる必要あり
+            if (dx < -14 && (currentTab !== 'deleted' || tabContainer.scrollLeft < maxScroll - 2)) {
+              canStartDrag = false;
+              return;
+            }
+          }
+
           const canSwipeRight = (startPaneIndex > 0 && dx > 14 && Math.abs(dx) > Math.abs(dy) * 1.2);
           const canSwipeLeft  = (startPaneIndex < 2 && dx < -14 && Math.abs(dx) > Math.abs(dy) * 1.2);
 
@@ -3656,7 +3744,7 @@
     }
 
     // =========================================================================
-    // 入力パーサー＆タスク作成・更新・削除・先送り（Calendar API v3）
+    // 入力パーサー＆タスク作成・更新・削除・先送り
     // =========================================================================
     function toHalfWidth(str) {
       return str
@@ -3829,7 +3917,7 @@
 
         const data = await fetchAllCalendarDataFromGoogle();
         applyApiResponseData(data);
-        if (currentAppPaneIndex === 2 && currentTab !== 'active') {
+        if (getCurrentPageKey() === 'main' && currentTab !== 'active') {
           switchTab('active');
         }
       } catch (err) {
@@ -3850,20 +3938,24 @@
       if (!sel) return;
 
       const prevVal = sel.value;
-      const writableCals = (currentCalendarsList || []).filter(c => c.isPrimary || c.canWrite);
+      const allCals = currentCalendarsList || [];
 
-      if (writableCals.length === 0) {
+      if (allCals.length === 0) {
         sel.innerHTML = `<option value="primary">マイカレンダー</option>`;
         return;
       }
 
-      sel.innerHTML = writableCals.map(c => {
-        const val = c.isPrimary ? 'primary' : c.id;
-        const label = c.isPrimary ? `マイカレンダー（${c.name}）` : `📅 ${c.name}`;
-        return `<option value="${escapeHtml(val)}">${escapeHtml(label)}</option>`;
+      sel.innerHTML = allCals.map(c => {
+        if (c.isPrimary) {
+          return `<option value="primary">マイカレンダー（${escapeHtml(c.name)}）</option>`;
+        }
+        if (c.canWrite) {
+          return `<option value="${escapeHtml(c.id)}">📅 ${escapeHtml(c.name)}</option>`;
+        }
+        return `<option value="${escapeHtml(c.id)}" disabled>🔒 ${escapeHtml(c.name)}（閲覧のみ）</option>`;
       }).join('');
 
-      if (prevVal && [...sel.options].some(o => o.value === prevVal)) {
+      if (prevVal && [...sel.options].some(o => o.value === prevVal && !o.disabled)) {
         sel.value = prevVal;
       } else {
         sel.value = 'primary';
@@ -3932,8 +4024,15 @@
       renderCreateColorPicker();
     }
 
-    function openCreateDetailModal(presetDateYMD) {
+    async function openCreateDetailModal(presetDateYMD) {
       clearInputMiniCalSilently();
+
+      if ((!currentCalendarsList || currentCalendarsList.length <= 1) && googleAccessToken) {
+        try {
+          const data = await fetchAllCalendarDataFromGoogle();
+          applyApiResponseData(data);
+        } catch (e) {}
+      }
       populateCreateCalendarSelect();
 
       const inputEl = document.getElementById('taskInput');
@@ -4138,7 +4237,7 @@
         closeCreateDetailModal();
         const data = await fetchAllCalendarDataFromGoogle();
         applyApiResponseData(data);
-        if (addToChecklist && currentAppPaneIndex === 2 && currentTab !== 'active') {
+        if (addToChecklist && getCurrentPageKey() === 'main' && currentTab !== 'active') {
           switchTab('active');
         }
       } catch (err) {
@@ -4169,7 +4268,6 @@
       }
     }
 
-    // 1件のイベントを「翌日（または翌営業日）」へ移動する共通ヘルパー
     async function moveSingleEventToNextDay(ev, todayStart) {
       const id = ev.id;
       const isAllDay = Boolean(ev.start && ev.start.date);
@@ -4237,7 +4335,6 @@
       }
     }
 
-    // 17時以降に表示される「今日の未完了タスク」をすべて翌日（または翌営業日）へ移動
     async function postponeAllTodayTasksToNextDay(count, btnEl) {
       const destLabel = skipHolidaysOnPostpone ? '翌営業日' : '翌日';
       if (!confirm(`今日の未完了タスク（${count}件）をすべて「${destLabel}」へ移動しますか？`)) {
@@ -4491,7 +4588,7 @@
     }
 
     // =========================================================================
-    // Android「戻る」操作対応の階層スタック管理（1段階ずつ前のモーダルに戻る）
+    // Android「戻る」操作対応の階層スタック管理
     // =========================================================================
     let modalStack = [];
 
@@ -4525,8 +4622,8 @@
         if (input && document.activeElement === input) {
           input.blur();
         }
-      } else if (layerName === 'leftPanes') {
-        setAppPaneIndex(2, true);
+      } else if (layerName === 'nonDefaultPane') {
+        setAppPaneIndex(getDefaultPaneIndex(), true);
       }
     }
 
@@ -4588,8 +4685,8 @@
 
     window.onload = () => {
       applyAppearanceSettings();
-      applyLeftPaneOrderLayout();
-      setAppPaneIndex(2, false);
+      applyPageOrderLayout();
+      setAppPaneIndex(getDefaultPaneIndex(), false);
       updateSkipToggleUI();
       populateCalendarTargetSelect();
       populateCreateCalendarSelect();
@@ -4671,6 +4768,21 @@
       taskSortOrder = sel.value;
       localStorage.setItem(STORAGE_KEY_SORT_ORDER, taskSortOrder);
       renderTasks(latestTasksList);
+    }
+
+    function changeCalColorOpacity() {
+      const miniSel = document.getElementById('settingMiniCalOpacity');
+      const fullSel = document.getElementById('settingFullCalOpacity');
+      if (miniSel && OPACITY_LEVELS[miniSel.value]) {
+        miniCalOpacity = miniSel.value;
+        localStorage.setItem(STORAGE_KEY_MINI_OPACITY, miniCalOpacity);
+      }
+      if (fullSel && OPACITY_LEVELS[fullSel.value]) {
+        fullCalOpacity = fullSel.value;
+        localStorage.setItem(STORAGE_KEY_FULL_OPACITY, fullCalOpacity);
+      }
+      renderWeekCalendar();
+      renderMonthCalendar();
     }
 
     function populateCalendarTargetSelect() {
@@ -4784,10 +4896,16 @@
         emailEl.textContent = localStorage.getItem(STORAGE_KEY_USER_EMAIL) || 'ログイン済み';
       }
       renderAppearanceSelectors();
-      const orderSel = document.getElementById('settingLeftPaneOrder');
-      if (orderSel) orderSel.value = leftPaneOrder;
+      const orderSel = document.getElementById('settingPageOrder');
+      if (orderSel) orderSel.value = pageOrder;
+      const defSel = document.getElementById('settingDefaultPage');
+      if (defSel) defSel.value = defaultPage;
       const sortSel = document.getElementById('settingSortOrder');
       if (sortSel) sortSel.value = taskSortOrder;
+      const miniOpSel = document.getElementById('settingMiniCalOpacity');
+      if (miniOpSel) miniOpSel.value = miniCalOpacity;
+      const fullOpSel = document.getElementById('settingFullCalOpacity');
+      if (fullOpSel) fullOpSel.value = fullCalOpacity;
       populateCalendarTargetSelect();
       renderColorRulesList();
       const modal = document.getElementById('settingsModal');
@@ -5153,8 +5271,11 @@
       }
     }
 
-    function getMatchedDayColorRule(dateKey) {
+    function getMatchedDayColorRule(dateKey, targetView = 'mini') {
       if (!calColorRules || calColorRules.length === 0) return null;
+
+      const opacityKey = (targetView === 'full') ? fullCalOpacity : miniCalOpacity;
+      const levelObj = OPACITY_LEVELS[opacityKey] || OPACITY_LEVELS.normal;
 
       for (let r = 0; r < calColorRules.length; r++) {
         const rule = calColorRules[r];
@@ -5185,8 +5306,9 @@
         if (matchedEntry) {
           const preset = CAL_COLOR_PRESETS[rule.colorKey] || CAL_COLOR_PRESETS.green;
           return {
-            bg: preset.bg,
+            bg: `rgba(${preset.rgb}, ${levelObj.alpha})`,
             border: preset.border,
+            borderWidth: levelObj.borderWidth,
             textColor: preset.text || preset.border,
             matchedTitle: getEvEntryTitle(matchedEntry)
           };
@@ -5247,7 +5369,7 @@
         const dow = d.getDay();
         const dowLabel = weekdays[dow];
         const holidayName = currentHolidaysMap ? currentHolidaysMap[dateKey] : '';
-        const matchedRule = getMatchedDayColorRule(dateKey);
+        const matchedRule = getMatchedDayColorRule(dateKey, 'mini');
         const offsetText = `+${i}日`;
 
         weekDatesList.push({
@@ -5272,7 +5394,7 @@
 
         let inlineStyle = '';
         if (matchedRule) {
-          inlineStyle = `background-color: ${matchedRule.bg}; border-color: ${matchedRule.border};`;
+          inlineStyle = `background-color: ${matchedRule.bg}; border-color: ${matchedRule.border}; border-width: ${matchedRule.borderWidth};`;
         }
 
         const noteParts = [];
@@ -5611,6 +5733,65 @@
       return t.time;
     }
 
+    function sortActiveTasksList(activeTasks) {
+      if (taskSortOrder === 'flat_title') {
+        activeTasks.sort((a, b) => {
+          const tc = a.title.localeCompare(b.title, 'ja');
+          if (tc !== 0) return tc;
+          return (a.dateInput || '').localeCompare(b.dateInput || '');
+        });
+        return;
+      }
+
+      activeTasks.sort((a, b) => {
+        const dateCmp = (a.dateInput || '').localeCompare(b.dateInput || '');
+        if (dateCmp !== 0) return dateCmp;
+
+        const aIsAllDay = !a.time;
+        const bIsAllDay = !b.time;
+
+        if (taskSortOrder === 'allday_first') {
+          if (aIsAllDay !== bIsAllDay) return aIsAllDay ? -1 : 1;
+          if (!aIsAllDay && !bIsAllDay) {
+            const tc = a.time.localeCompare(b.time);
+            if (tc !== 0) return tc;
+          }
+          return (a.timestamp || 0) - (b.timestamp || 0);
+        }
+
+        if (taskSortOrder === 'title_asc') {
+          const titleCmp = a.title.localeCompare(b.title, 'ja');
+          if (titleCmp !== 0) return titleCmp;
+          return (a.timestamp || 0) - (b.timestamp || 0);
+        }
+
+        if (taskSortOrder === 'created_asc') {
+          return (a.createdTs || 0) - (b.createdTs || 0);
+        }
+
+        if (taskSortOrder === 'created_desc') {
+          return (b.createdTs || 0) - (a.createdTs || 0);
+        }
+
+        if (taskSortOrder === 'overdue_timed') {
+          if (a.isOverdue !== b.isOverdue) return a.isOverdue ? -1 : 1;
+          if (aIsAllDay !== bIsAllDay) return aIsAllDay ? 1 : -1;
+          if (!aIsAllDay && !bIsAllDay) {
+            const tc = a.time.localeCompare(b.time);
+            if (tc !== 0) return tc;
+          }
+          return (a.timestamp || 0) - (b.timestamp || 0);
+        }
+
+        if (aIsAllDay !== bIsAllDay) return aIsAllDay ? 1 : -1;
+        if (!aIsAllDay && !bIsAllDay) {
+          const tc = a.time.localeCompare(b.time);
+          if (tc !== 0) return tc;
+        }
+        return (a.timestamp || 0) - (b.timestamp || 0);
+      });
+    }
+
     function renderTasks(tasks) {
       latestTasksList = tasks || [];
       currentTasksMap = {};
@@ -5622,25 +5803,7 @@
       const completedTasks = latestTasksList.filter(t => t.isCompleted && !t.isDeleted);
       const deletedTasks = latestTasksList.filter(t => t.isDeleted);
 
-      activeTasks.sort((a, b) => {
-        const dateCmp = (a.dateInput || '').localeCompare(b.dateInput || '');
-        if (dateCmp !== 0) return dateCmp;
-
-        const aIsAllDay = !a.time;
-        const bIsAllDay = !b.time;
-        if (aIsAllDay !== bIsAllDay) {
-          if (taskSortOrder === 'allday_first') {
-            return aIsAllDay ? -1 : 1;
-          } else {
-            return aIsAllDay ? 1 : -1;
-          }
-        }
-        if (!aIsAllDay && !bIsAllDay) {
-          const timeCmp = a.time.localeCompare(b.time);
-          if (timeCmp !== 0) return timeCmp;
-        }
-        return (a.timestamp || 0) - (b.timestamp || 0);
-      });
+      sortActiveTasksList(activeTasks);
 
       const countActiveEl = document.getElementById('countActive');
       const countCompletedEl = document.getElementById('countCompleted');
@@ -5663,7 +5826,6 @@
           `;
         }
 
-        // 17時以降かつ「今日」の未完了タスクがある場合のみ一括先送り提案バナーを表示
         const now = new Date();
         const todayYMD = formatDateYMD(now);
         const todayTasks = activeTasks.filter(t => t.dateInput === todayYMD);
@@ -5679,6 +5841,31 @@
 
         if (activeTasks.length === 0) {
           htmlActive += '<p class="status-msg">未完了のタスクはありません</p>';
+        } else if (taskSortOrder === 'flat_title') {
+          htmlActive += '<div class="tab-hint">全件まとめてタイトル順で表示しています</div>';
+          activeTasks.forEach(t => {
+            const itemOverdueClass = t.isOverdue ? ' overdue' : '';
+            const descPreview = t.description
+              ? `<div class="task-desc-preview">${escapeHtml(t.description)}</div>`
+              : '';
+            const urlBadges = buildUrlBadgesHtml(t.description);
+            const timeDisplay = formatTaskTimeDisplay(t);
+            const metaText = timeDisplay ? `${t.dateLabel} ${timeDisplay}` : t.dateLabel;
+
+            htmlActive += `
+              <div class="task-item${itemOverdueClass}">
+                <input type="checkbox" onchange="toggleTask('${t.id}', this)">
+                <div class="task-content" onclick="openEditModal('${t.id}')">
+                  <div class="task-title">${escapeHtml(t.title)}</div>
+                  ${descPreview}
+                  ${urlBadges}
+                </div>
+                <span class="task-meta" onclick="openEditModal('${t.id}')">${escapeHtml(metaText)}</span>
+                <button class="postpone-btn" title="先送り" onclick="postponeTask('${t.id}', this)">翌</button>
+                <button class="delete-btn" title="削除済みへ移動" onclick="deleteTask('${t.id}', this)">${TRASH_ICON_SVG}</button>
+              </div>
+            `;
+          });
         } else {
           let currentLabel = '';
           activeTasks.forEach(t => {
