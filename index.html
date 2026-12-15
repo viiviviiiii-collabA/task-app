@@ -3818,7 +3818,7 @@
     function toHalfWidth(str) {
       return str
         .replace(/[！-～]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
-        .replace(/　/g, ' ')
+        .replace(/ /g, ' ')
         .replace(/ー|―|‐/g, '-');
     }
 
@@ -3860,9 +3860,9 @@
     function parseInput(text) {
       const trimmed = text.trim();
       const isGrape = /^[＠@]/.test(trimmed);
-      const cleaned = trimmed.replace(/^[＠@][\s　]*/, '');
+      const cleaned = trimmed.replace(/^[＠@][\s ]*/, '');
 
-      const parts = cleaned.split(/[\s　]+/);
+      const parts = cleaned.split(/[\s ]+/);
       const today = new Date();
       today.setHours(0, 0, 0, 0);
 
@@ -5385,10 +5385,10 @@
       }
 
       const entries = text.split(/[、,]/);
-      const lastEntry = entries[entries.length - 1].trim().replace(/^[＠@][\s　]*/, '');
+      const lastEntry = entries[entries.length - 1].trim().replace(/^[＠@][\s ]*/, '');
       const normalized = lastEntry
         .replace(/[！-～]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
-        .replace(/　/g, ' ')
+        .replace(/ /g, ' ')
         .replace(/ー|―|‐/g, '-');
 
       const parts = normalized.split(/\s+/);
@@ -5720,7 +5720,7 @@
       const input = document.getElementById('taskInput');
       if (input) {
         const current = input.value.trim();
-        const replaced = current.replace(/[\s　]+\d{1,2}\/\d{1,2}!?$/, '');
+        const replaced = current.replace(/[\s ]+\d{1,2}\/\d{1,2}!?$/, '');
         input.value = replaced ? `${replaced} ${shortDate} ` : ` ${shortDate}`;
         checkInputHolidayWarning();
         input.focus();
@@ -5732,7 +5732,7 @@
 
     function extractUrls(text) {
       if (!text) return [];
-      const matches = text.match(/https?:\/\/[^\s　<>"']+/g);
+      const matches = text.match(/https?:\/\/[^\s <>"']+/g);
       return matches ? [...new Set(matches)] : [];
     }
 
