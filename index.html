@@ -1881,14 +1881,17 @@
         Googleカレンダーと連携してタスクを管理します。<br>
         ご利用になるGoogleアカウントでログインしてください。
       </p>
-      <button type="button" id="googleLoginBtn" class="google-login-btn" onclick="startGoogleLogin()">
+      <button type="button" id="googleLoginBtn" class="google-login-btn" onclick="startGoogleLogin(false)">
         <svg width="20" height="20" viewBox="0 0 48 48">
           <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
           <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
           <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
           <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
         </svg>
-        Googleアカウントでログイン
+        <span id="googleLoginBtnText">Googleアカウントでログイン</span>
+      </button>
+      <button type="button" id="googleSwitchAcctBtn" class="btn-cancel" style="width:100%; margin-top:10px; display:none;" onclick="startGoogleLogin(true)">
+        別のGoogleアカウントを選択
       </button>
       <div class="login-note">
         予定データはあなたのGoogleカレンダーに直接保存されます。<br>
@@ -2703,7 +2706,7 @@
     let skipHolidaysOnPostpone = localStorage.getItem('skipHolidaysOnPostpone') !== 'false';
 
     // =========================================================================
-    // Android (TWA) ハッシュ受信＆ネイティブリフレッシュ無効化（Playストア誤遷移防止）
+    // Android (TWA) ハッシュ受信＆ネイティブリフレッシュ無効化
     // =========================================================================
     function consumeNativeTokenFromHash() {
       try {
@@ -2739,7 +2742,6 @@
     googleAccessToken = localStorage.getItem(STORAGE_KEY_ACCESS_TOKEN) || '';
 
     function requestNativeTokenRefresh() {
-      // シンプル版 TokenBridgeActivity 運用および Play ストア誤遷移防止のため常に Web 認証へフォールバック
       return false;
     }
 
@@ -2752,26 +2754,41 @@
     }
 
     // =========================================================================
-    // Google Identity Services (OAuth 2.0) 認証管理（複数アカウント切替＆サイレント更新）
+    // Google Identity Services (OAuth 2.0) 認証管理（デッドロック防止・複数アカウント対応）
     // =========================================================================
     let pendingTokenResolvers = [];
     let isRefreshingTokenSilently = false;
+    let silentRefreshTimer = null;
+
+    function clearPendingTokenRequests(errMsg) {
+      isRefreshingTokenSilently = false;
+      if (silentRefreshTimer) {
+        clearTimeout(silentRefreshTimer);
+        silentRefreshTimer = null;
+      }
+      const waiters = pendingTokenResolvers.splice(0);
+      waiters.forEach(w => w.reject(new Error(errMsg)));
+    }
 
     function initGoogleAuth() {
       if (!window.google || !google.accounts || !google.accounts.oauth2) {
         setTimeout(initGoogleAuth, 150);
         return;
       }
+      if (tokenClient) return;
       tokenClient = google.accounts.oauth2.initTokenClient({
         client_id: GOOGLE_CLIENT_ID,
         scope: CALENDAR_SCOPES,
         callback: async (tokenResponse) => {
           const wasSilent = isRefreshingTokenSilently;
           isRefreshingTokenSilently = false;
+          if (silentRefreshTimer) {
+            clearTimeout(silentRefreshTimer);
+            silentRefreshTimer = null;
+          }
 
           if (tokenResponse.error) {
-            const waiters = pendingTokenResolvers.splice(0);
-            waiters.forEach(w => w.reject(new Error('Google認証の更新が必要です: ' + tokenResponse.error)));
+            clearPendingTokenRequests('Google認証の更新が必要です: ' + tokenResponse.error);
             showLoginOverlay();
             return;
           }
@@ -2786,31 +2803,21 @@
           waiters.forEach(w => w.resolve(googleAccessToken));
 
           hideLoginOverlay();
-          await fetchUserEmail();
           if (!wasSilent) {
+            await fetchUserEmail();
             await pullSettingsFromGoogleAccount();
+            setAppPaneIndex(getDefaultPaneIndex(), false);
+            await reloadTasks(false);
           }
-          await reloadTasks(false);
-        }
-      });
-    }
-
-    function waitForTokenClient(timeoutMs = 3000) {
-      return new Promise((resolve) => {
-        if (tokenClient) {
-          resolve(true);
-          return;
-        }
-        const started = Date.now();
-        const timer = setInterval(() => {
-          if (tokenClient) {
-            clearInterval(timer);
-            resolve(true);
-          } else if (Date.now() - started >= timeoutMs) {
-            clearInterval(timer);
-            resolve(false);
+        },
+        error_callback: (err) => {
+          const wasSilent = isRefreshingTokenSilently;
+          const reason = (err && (err.type || err.message)) || 'cancelled';
+          clearPendingTokenRequests('Google認証が中断されました: ' + reason);
+          if (wasSilent) {
+            showLoginOverlay();
           }
-        }, 120);
+        }
       });
     }
 
@@ -2818,6 +2825,22 @@
       modalStack = [];
       ['createDetailModal', 'editModal', 'dayEventsModal', 'settingsModal', 'inputMiniCal'].forEach(hideOverlayDomOnly);
       setAppPaneIndex(getDefaultPaneIndex(), false);
+
+      const savedEmail = localStorage.getItem(STORAGE_KEY_USER_EMAIL) || '';
+      const forceSelect = localStorage.getItem(STORAGE_KEY_FORCE_SELECT_ACCT) === 'true';
+      const btnTextEl = document.getElementById('googleLoginBtnText');
+      const switchBtnEl = document.getElementById('googleSwitchAcctBtn');
+
+      if (btnTextEl && switchBtnEl) {
+        if (!forceSelect && savedEmail) {
+          btnTextEl.textContent = `${savedEmail} でログイン`;
+          switchBtnEl.style.display = 'block';
+        } else {
+          btnTextEl.textContent = 'Googleアカウントでログイン';
+          switchBtnEl.style.display = 'none';
+        }
+      }
+
       document.getElementById('loginOverlay').classList.add('open');
     }
 
@@ -2825,17 +2848,19 @@
       document.getElementById('loginOverlay').classList.remove('open');
     }
 
-    function startGoogleLogin() {
+    function startGoogleLogin(forceSelectAccount = false) {
       if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.startsWith('ここに')) {
         alert('index.html の GOOGLE_CLIENT_ID にクライアントIDを設定してください。');
         return;
       }
       if (!tokenClient) {
-        alert('Google認証を読み込み中です。数秒後にもう一度タップしてください。');
+        initGoogleAuth();
+        alert('Google認証を読み込み中です。1〜2秒後にもう一度タップしてください。');
         return;
       }
-      const forceSelect = localStorage.getItem(STORAGE_KEY_FORCE_SELECT_ACCT) === 'true';
+      const forceSelect = forceSelectAccount || (localStorage.getItem(STORAGE_KEY_FORCE_SELECT_ACCT) === 'true');
       const savedEmail = localStorage.getItem(STORAGE_KEY_USER_EMAIL) || '';
+      isRefreshingTokenSilently = false;
       if (!forceSelect && savedEmail) {
         tokenClient.requestAccessToken({ prompt: '', login_hint: savedEmail });
       } else {
@@ -2843,7 +2868,7 @@
       }
     }
 
-    function ensureValidToken() {
+    function ensureValidToken(allowSilent = true) {
       return new Promise((resolve, reject) => {
         const exp = Number(localStorage.getItem(STORAGE_KEY_TOKEN_EXP) || '0');
         if (googleAccessToken && Date.now() < exp - 60000) {
@@ -2853,23 +2878,23 @@
         googleAccessToken = '';
         localStorage.removeItem(STORAGE_KEY_ACCESS_TOKEN);
 
-        if (requestNativeTokenRefresh()) {
-          reject(new Error('トークンを自動更新しています...'));
-          return;
-        }
-
         const forceSelect = localStorage.getItem(STORAGE_KEY_FORCE_SELECT_ACCT) === 'true';
         const savedEmail = localStorage.getItem(STORAGE_KEY_USER_EMAIL) || '';
-        if (!forceSelect && tokenClient && savedEmail) {
+
+        if (allowSilent && !forceSelect && tokenClient && savedEmail) {
           pendingTokenResolvers.push({ resolve, reject });
           if (!isRefreshingTokenSilently) {
             isRefreshingTokenSilently = true;
+            if (silentRefreshTimer) clearTimeout(silentRefreshTimer);
+            silentRefreshTimer = setTimeout(() => {
+              clearPendingTokenRequests('認証の自動更新がタイムアウトしました。再度ログインしてください。');
+              showLoginOverlay();
+            }, 6000);
             try {
               tokenClient.requestAccessToken({ prompt: '', login_hint: savedEmail });
             } catch (e) {
-              isRefreshingTokenSilently = false;
+              clearPendingTokenRequests('セッションの有効期限が切れました。再度ログインしてください。');
               showLoginOverlay();
-              reject(new Error('セッションの有効期限が切れました。再度ログインしてください。'));
             }
           }
           return;
@@ -2881,7 +2906,7 @@
     }
 
     async function callGoogleCalendarApi(path, method = 'GET', bodyObj = null) {
-      const token = await ensureValidToken();
+      const token = await ensureValidToken(true);
       const options = {
         method: method,
         headers: {
@@ -2897,13 +2922,10 @@
         googleAccessToken = '';
         localStorage.removeItem(STORAGE_KEY_ACCESS_TOKEN);
         localStorage.removeItem(STORAGE_KEY_TOKEN_EXP);
-        if (requestNativeTokenRefresh()) {
-          throw new Error('トークンを自動更新しています...');
-        }
         const forceSelect = localStorage.getItem(STORAGE_KEY_FORCE_SELECT_ACCT) === 'true';
         const savedEmail = localStorage.getItem(STORAGE_KEY_USER_EMAIL) || '';
         if (!forceSelect && tokenClient && savedEmail) {
-          const newToken = await ensureValidToken();
+          const newToken = await ensureValidToken(true);
           options.headers['Authorization'] = 'Bearer ' + newToken;
           const retryRes = await fetch('https://www.googleapis.com/calendar/v3' + path, options);
           if (retryRes.status === 204) return null;
@@ -2937,6 +2959,7 @@
       if (!confirm('現在のGoogleアカウントからログアウトして別のアカウントに切り替えますか？')) {
         return;
       }
+      clearPendingTokenRequests('ログアウトしました');
       const prevToken = googleAccessToken;
       googleAccessToken = '';
       settingsSyncEventId = '';
@@ -4193,7 +4216,7 @@
     function toHalfWidth(str) {
       return str
         .replace(/[！-～]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
-        .replace(/ /g, ' ')
+        .replace(/\u3000/g, ' ')
         .replace(/ー|―|‐/g, '-');
     }
 
@@ -4235,9 +4258,9 @@
     function parseInput(text) {
       const trimmed = text.trim();
       const isGrape = /^[＠@]/.test(trimmed);
-      const cleaned = trimmed.replace(/^[＠@][\s ]*/, '');
+      const cleaned = trimmed.replace(/^[＠@][\s\u3000]*/, '');
 
-      const parts = cleaned.split(/[\s ]+/);
+      const parts = cleaned.split(/[\s\u3000]+/);
       const today = new Date();
       today.setHours(0, 0, 0, 0);
 
@@ -5155,7 +5178,6 @@
       alert('タスクの内容をクリップボードにコピーしました。開いたGeminiの入力欄に貼り付けて送信してください。');
       window.open('https://gemini.google.com/app', '_blank', 'noopener,noreferrer');
     }
-
     // =========================================================================
     // Android「戻る」操作の安全ガード＆階層スタック管理
     // =========================================================================
@@ -5288,54 +5310,50 @@
       localStorage.setItem(STORAGE_KEY_CUSTOM_TASK_ORD, JSON.stringify(customTaskOrderMap));
     }
 
-    window.onload = async () => {
-      armBackButtonTrap();
-      applyAppearanceSettings();
-      if (currentBgTheme === 'auto_dark' || currentBgTheme === 'auto_black') {
-        requestGeoLocationForSun();
-      }
-      applyPageOrderLayout();
-      setAppPaneIndex(getDefaultPaneIndex(), false);
-      updateSkipToggleUI();
-      populateCalendarTargetSelect();
-      populateCreateCalendarSelect();
-      renderWeekCalendar();
-      renderMonthCalendar();
-      renderFullAgendaPane();
-      initAppSwipeGesture();
-      initPullToRefresh();
-      initGoogleAuth();
+    let appBooted = false;
+    async function bootApp() {
+      if (appBooted) return;
+      appBooted = true;
 
-      const params = new URLSearchParams(window.location.search);
-      if (params.has('back_to_default')) {
-        params.delete('back_to_default');
-        const rest = params.toString();
-        const cleanUrl = window.location.pathname + (rest ? '?' + rest : '') + window.location.hash;
-        window.history.replaceState(null, '', cleanUrl);
-      }
-
-      const forceSelect = localStorage.getItem(STORAGE_KEY_FORCE_SELECT_ACCT) === 'true';
-      const exp = Number(localStorage.getItem(STORAGE_KEY_TOKEN_EXP) || '0');
-      const savedEmail = localStorage.getItem(STORAGE_KEY_USER_EMAIL) || '';
-
-      if (forceSelect || !googleAccessToken || Date.now() >= exp - 60000) {
-        if (!requestNativeTokenRefresh()) {
-          if (!forceSelect && savedEmail) {
-            try {
-              await ensureValidToken();
-              await pullSettingsFromGoogleAccount();
-              await reloadTasks(false);
-            } catch (e) {
-              showLoginOverlay();
-            }
-          } else {
-            showLoginOverlay();
-          }
+      try {
+        armBackButtonTrap();
+        applyAppearanceSettings();
+        if (currentBgTheme === 'auto_dark' || currentBgTheme === 'auto_black') {
+          requestGeoLocationForSun();
         }
-      } else {
+        applyPageOrderLayout();
+        setAppPaneIndex(getDefaultPaneIndex(), false);
+        updateSkipToggleUI();
+        populateCalendarTargetSelect();
+        populateCreateCalendarSelect();
+        renderWeekCalendar();
+        renderMonthCalendar();
+        renderFullAgendaPane();
+        initAppSwipeGesture();
+        initPullToRefresh();
+        initGoogleAuth();
+
+        const params = new URLSearchParams(window.location.search);
+        if (params.has('back_to_default')) {
+          params.delete('back_to_default');
+          const rest = params.toString();
+          const cleanUrl = window.location.pathname + (rest ? '?' + rest : '') + window.location.hash;
+          window.history.replaceState(null, '', cleanUrl);
+        }
+
+        const forceSelect = localStorage.getItem(STORAGE_KEY_FORCE_SELECT_ACCT) === 'true';
+        const exp = Number(localStorage.getItem(STORAGE_KEY_TOKEN_EXP) || '0');
+
+        if (forceSelect || !googleAccessToken || Date.now() >= exp - 60000) {
+          // 起動直後はポップアップブロック回避のため即座にログイン画面を表示
+          showLoginOverlay();
+          return;
+        }
+
         await pullSettingsFromGoogleAccount();
         setAppPaneIndex(getDefaultPaneIndex(), false);
         await reloadTasks(false);
+
         if (params.get('action') === 'add') {
           setTimeout(() => {
             const input = document.getElementById('taskInput');
@@ -5345,8 +5363,20 @@
             }
           }, 250);
         }
+      } catch (err) {
+        const paneActive = document.getElementById('paneActive');
+        if (paneActive && paneActive.textContent.includes('読み込み中')) {
+          paneActive.innerHTML = '<p class="status-msg">読み込みに失敗しました。下に引っ張って更新するか、再ログインしてください。</p>';
+        }
+        showLoginOverlay();
       }
-    };
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootApp);
+    } else {
+      bootApp();
+    }
 
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
@@ -5358,10 +5388,8 @@
         googleAccessToken = localStorage.getItem(STORAGE_KEY_ACCESS_TOKEN) || '';
         const forceSelect = localStorage.getItem(STORAGE_KEY_FORCE_SELECT_ACCT) === 'true';
         const exp = Number(localStorage.getItem(STORAGE_KEY_TOKEN_EXP) || '0');
-        if (!googleAccessToken || Date.now() >= exp - 60000) {
-          if (!forceSelect && !requestNativeTokenRefresh()) {
-            ensureValidToken().then(() => reloadTasks(true)).catch(() => {});
-          }
+        if (forceSelect || !googleAccessToken || Date.now() >= exp - 60000) {
+          showLoginOverlay();
           return;
         }
         const now = Date.now();
@@ -5926,10 +5954,10 @@
       }
 
       const entries = text.split(/[、,]/);
-      const lastEntry = entries[entries.length - 1].trim().replace(/^[＠@][\s ]*/, '');
+      const lastEntry = entries[entries.length - 1].trim().replace(/^[＠@][\s\u3000]*/, '');
       const normalized = lastEntry
         .replace(/[！-～]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
-        .replace(/ /g, ' ')
+        .replace(/\u3000/g, ' ')
         .replace(/ー|―|‐/g, '-');
 
       const parts = normalized.split(/\s+/);
@@ -6288,7 +6316,7 @@
       const input = document.getElementById('taskInput');
       if (input) {
         const current = input.value.trim();
-        const replaced = current.replace(/[\s ]+\d{1,2}\/\d{1,2}!?$/, '');
+        const replaced = current.replace(/[\s\u3000]+\d{1,2}\/\d{1,2}!?$/, '');
         input.value = replaced ? `${replaced} ${shortDate} ` : ` ${shortDate}`;
         checkInputHolidayWarning();
         input.focus();
@@ -6300,7 +6328,7 @@
 
     function extractUrls(text) {
       if (!text) return [];
-      const matches = text.match(/https?:\/\/[^\s <>"']+/g);
+      const matches = text.match(/https?:\/\/[^\s\u3000<>"']+/g);
       return matches ? [...new Set(matches)] : [];
     }
 
