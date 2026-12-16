@@ -822,6 +822,40 @@
       flex-shrink: 0;
     }
 
+    /* 日付区切り線下のカレンダー予定1行表示 */
+    .divider-cal-preview-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin: -4px 0 8px 0;
+      padding: 0 2px;
+    }
+    .divider-cal-mini-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      line-height: 1.3;
+      color: var(--text-muted);
+      background: var(--bg-sub);
+      border: 1px solid var(--border-main);
+      border-radius: 6px;
+      padding: 2px 7px;
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+    .divider-cal-mini-chip:hover {
+      border-color: var(--accent);
+      color: var(--text-main);
+    }
+    .divider-cal-mini-chip.holiday-mini {
+      color: #ff6b6b;
+      border-color: rgba(255, 107, 107, 0.35);
+      background: rgba(255, 107, 107, 0.1);
+    }
     .task-item {
       display: flex;
       align-items: center;
@@ -995,6 +1029,7 @@
       text-align: center;
       margin: 8px 0 12px 0;
     }
+
     /* 下部固定の入力エリア */
     .input-bar-wrapper {
       position: fixed;
@@ -2136,6 +2171,14 @@
         </select>
       </div>
 
+      <div class="form-group">
+        <label for="settingShowDividerCalPreview">未完了タスクの日付区切り線下の予定表示</label>
+        <select id="settingShowDividerCalPreview" onchange="changeShowDividerCalPreview()">
+          <option value="on">表示する（直接記入・連携カレンダーを1行表示）</option>
+          <option value="off">表示しない</option>
+        </select>
+      </div>
+
       <hr class="modal-section-divider">
 
       <div class="form-group">
@@ -2231,7 +2274,7 @@
         <div id="modalUrlList" class="modal-url-list"></div>
       </div>
       <div class="modal-actions" style="justify-content: space-between; flex-wrap: wrap;">
-        <button type="button" class="btn-cancel" style="color: var(--accent); border-color: var(--accent-tint-border);" onclick="consultTaskWithAI()">✨ AIに相談</button>
+        <button type="button" class="btn-cancel" style="color: var(--accent); border-color: var(--accent-tint-border);" onclick="consultTaskWithAI()">AIに相談</button>
         <div style="display: flex; gap: 8px;">
           <button type="button" class="btn-cancel" onclick="closeEditModal()">キャンセル</button>
           <button type="button" id="saveEditBtn" class="btn-save" onclick="saveTaskEdit()">保存</button>
@@ -2279,21 +2322,23 @@
       return `background-color: rgba(${found.rgb}, ${bgAlpha}); color: var(--text-main);`;
     }
 
-    const STORAGE_KEY_ACCESS_TOKEN    = 'task_pwa_oauth_token';
-    const STORAGE_KEY_TOKEN_EXP       = 'task_pwa_oauth_exp';
-    const STORAGE_KEY_USER_EMAIL      = 'task_pwa_user_email';
-    const STORAGE_KEY_NATIVE_MODE     = 'task_pwa_native_auth_mode';
-    const STORAGE_KEY_COLOR_RULES     = 'task_pwa_cal_color_rules';
-    const STORAGE_KEY_SORT_ORDER      = 'task_pwa_sort_order';
-    const STORAGE_KEY_BG_THEME        = 'task_pwa_bg_theme';
-    const STORAGE_KEY_ACCENT_COLOR    = 'task_pwa_accent_color';
-    const STORAGE_KEY_PAGE_ORDER      = 'task_pwa_page_order_v2';
-    const STORAGE_KEY_DEFAULT_PAGE    = 'task_pwa_default_page';
-    const STORAGE_KEY_AGENDA_SORT     = 'task_pwa_agenda_sort';
-    const STORAGE_KEY_AGENDA_FILTER   = 'task_pwa_agenda_filter';
-    const STORAGE_KEY_MINI_OPACITY    = 'task_pwa_mini_cal_opacity';
-    const STORAGE_KEY_FULL_OPACITY    = 'task_pwa_full_cal_opacity';
-    const STORAGE_KEY_CUSTOM_TASK_ORD = 'task_pwa_custom_task_order';
+    const STORAGE_KEY_ACCESS_TOKEN      = 'task_pwa_oauth_token';
+    const STORAGE_KEY_TOKEN_EXP         = 'task_pwa_oauth_exp';
+    const STORAGE_KEY_USER_EMAIL        = 'task_pwa_user_email';
+    const STORAGE_KEY_NATIVE_MODE       = 'task_pwa_native_auth_mode';
+    const STORAGE_KEY_FORCE_SELECT_ACCT = 'task_pwa_force_select_account';
+    const STORAGE_KEY_COLOR_RULES       = 'task_pwa_cal_color_rules';
+    const STORAGE_KEY_SORT_ORDER        = 'task_pwa_sort_order';
+    const STORAGE_KEY_DIVIDER_PREVIEW   = 'task_pwa_show_divider_cal_preview';
+    const STORAGE_KEY_BG_THEME          = 'task_pwa_bg_theme';
+    const STORAGE_KEY_ACCENT_COLOR      = 'task_pwa_accent_color';
+    const STORAGE_KEY_PAGE_ORDER        = 'task_pwa_page_order_v2';
+    const STORAGE_KEY_DEFAULT_PAGE      = 'task_pwa_default_page';
+    const STORAGE_KEY_AGENDA_SORT       = 'task_pwa_agenda_sort';
+    const STORAGE_KEY_AGENDA_FILTER     = 'task_pwa_agenda_filter';
+    const STORAGE_KEY_MINI_OPACITY      = 'task_pwa_mini_cal_opacity';
+    const STORAGE_KEY_FULL_OPACITY      = 'task_pwa_full_cal_opacity';
+    const STORAGE_KEY_CUSTOM_TASK_ORD   = 'task_pwa_custom_task_order';
 
     const BG_THEMES = {
       dark: {
@@ -2605,6 +2650,8 @@
     let fullCalOpacity = localStorage.getItem(STORAGE_KEY_FULL_OPACITY) || 'normal';
     if (!OPACITY_LEVELS[fullCalOpacity]) fullCalOpacity = 'normal';
 
+    let showDividerCalPreview = localStorage.getItem(STORAGE_KEY_DIVIDER_PREVIEW) !== 'false';
+
     const TAB_ORDER = ['active', 'completed', 'deleted'];
     let currentTab = 'active';
     let latestTasksList = [];
@@ -2672,6 +2719,7 @@
           localStorage.setItem(STORAGE_KEY_ACCESS_TOKEN, token);
           localStorage.setItem(STORAGE_KEY_TOKEN_EXP, String(expiresAt));
           localStorage.setItem(STORAGE_KEY_NATIVE_MODE, 'true');
+          localStorage.removeItem(STORAGE_KEY_FORCE_SELECT_ACCT);
           if (email) {
             localStorage.setItem(STORAGE_KEY_USER_EMAIL, email);
           }
@@ -2699,6 +2747,9 @@
 
     function requestNativeTokenRefresh() {
       if (!isTwaEnvironment()) return false;
+      if (localStorage.getItem(STORAGE_KEY_FORCE_SELECT_ACCT) === 'true') {
+        return false;
+      }
       const cleanCurrent = window.location.origin + window.location.pathname + window.location.search;
       const intentUrl = 'intent://token-refresh#Intent;scheme=mytask;package=io.github.viiviviiiii_collaba.twa;component=io.github.viiviviiiii_collaba.twa/.TokenBridgeActivity;S.target_url=' + encodeURIComponent(cleanCurrent) + ';end';
       window.location.replace(intentUrl);
@@ -2714,7 +2765,7 @@
     }
 
     // =========================================================================
-    // Google Identity Services (OAuth 2.0) 認証管理（PCサイレント自動更新対応）
+    // Google Identity Services (OAuth 2.0) 認証管理（複数アカウント切替対応）
     // =========================================================================
     let pendingTokenResolvers = [];
     let isRefreshingTokenSilently = false;
@@ -2742,16 +2793,17 @@
           localStorage.setItem(STORAGE_KEY_ACCESS_TOKEN, googleAccessToken);
           localStorage.setItem(STORAGE_KEY_TOKEN_EXP, String(Date.now() + expiresIn * 1000));
           localStorage.removeItem(STORAGE_KEY_NATIVE_MODE);
+          localStorage.removeItem(STORAGE_KEY_FORCE_SELECT_ACCT);
 
           const waiters = pendingTokenResolvers.splice(0);
           waiters.forEach(w => w.resolve(googleAccessToken));
 
           hideLoginOverlay();
+          await fetchUserEmail();
           if (!wasSilent) {
-            await fetchUserEmail();
             await pullSettingsFromGoogleAccount();
-            await reloadTasks(false);
           }
+          await reloadTasks(false);
         }
       });
     }
@@ -2776,8 +2828,9 @@
         alert('Google認証を読み込み中です。数秒後にもう一度タップしてください。');
         return;
       }
+      const forceSelect = localStorage.getItem(STORAGE_KEY_FORCE_SELECT_ACCT) === 'true';
       const savedEmail = localStorage.getItem(STORAGE_KEY_USER_EMAIL) || '';
-      if (savedEmail) {
+      if (!forceSelect && savedEmail) {
         tokenClient.requestAccessToken({ prompt: '', login_hint: savedEmail });
       } else {
         tokenClient.requestAccessToken({ prompt: 'select_account' });
@@ -2799,8 +2852,9 @@
           return;
         }
 
+        const forceSelect = localStorage.getItem(STORAGE_KEY_FORCE_SELECT_ACCT) === 'true';
         const savedEmail = localStorage.getItem(STORAGE_KEY_USER_EMAIL) || '';
-        if (tokenClient && savedEmail) {
+        if (!forceSelect && tokenClient && savedEmail) {
           pendingTokenResolvers.push({ resolve, reject });
           if (!isRefreshingTokenSilently) {
             isRefreshingTokenSilently = true;
@@ -2840,8 +2894,9 @@
         if (requestNativeTokenRefresh()) {
           throw new Error('トークンを自動更新しています...');
         }
+        const forceSelect = localStorage.getItem(STORAGE_KEY_FORCE_SELECT_ACCT) === 'true';
         const savedEmail = localStorage.getItem(STORAGE_KEY_USER_EMAIL) || '';
-        if (tokenClient && savedEmail) {
+        if (!forceSelect && tokenClient && savedEmail) {
           const newToken = await ensureValidToken();
           options.headers['Authorization'] = 'Bearer ' + newToken;
           const retryRes = await fetch('https://www.googleapis.com/calendar/v3' + path, options);
@@ -2876,18 +2931,28 @@
       if (!confirm('現在のGoogleアカウントからログアウトして別のアカウントに切り替えますか？')) {
         return;
       }
-      if (googleAccessToken && window.google && google.accounts && google.accounts.oauth2) {
-        google.accounts.oauth2.revoke(googleAccessToken, () => {});
-      }
+      const prevToken = googleAccessToken;
       googleAccessToken = '';
       settingsSyncEventId = '';
       localStorage.removeItem(STORAGE_KEY_ACCESS_TOKEN);
       localStorage.removeItem(STORAGE_KEY_TOKEN_EXP);
       localStorage.removeItem(STORAGE_KEY_USER_EMAIL);
       localStorage.removeItem(STORAGE_KEY_NATIVE_MODE);
+      localStorage.setItem(STORAGE_KEY_FORCE_SELECT_ACCT, 'true');
+
+      if (prevToken && window.google && google.accounts && google.accounts.oauth2) {
+        try {
+          google.accounts.oauth2.revoke(prevToken, () => {});
+        } catch (e) {}
+      }
+
       latestTasksList = [];
       currentTasksMap = {};
       rawPrimaryEventsMap = {};
+      currentCalendarsList = [];
+      currentCalEventsMap = {};
+      currentDirectCalEventsMap = {};
+      currentEventsByCalendar = {};
       renderTasks([]);
       renderMonthCalendar();
       renderFullAgendaPane();
@@ -2908,6 +2973,7 @@
         pageOrder: pageOrder,
         defaultPage: defaultPage,
         taskSortOrder: taskSortOrder,
+        showDividerCalPreview: showDividerCalPreview,
         miniCalOpacity: miniCalOpacity,
         fullCalOpacity: fullCalOpacity,
         calColorRules: calColorRules,
@@ -2936,6 +3002,10 @@
       if (cfg.taskSortOrder) {
         taskSortOrder = cfg.taskSortOrder;
         localStorage.setItem(STORAGE_KEY_SORT_ORDER, taskSortOrder);
+      }
+      if (typeof cfg.showDividerCalPreview === 'boolean') {
+        showDividerCalPreview = cfg.showDividerCalPreview;
+        localStorage.setItem(STORAGE_KEY_DIVIDER_PREVIEW, String(showDividerCalPreview));
       }
       if (cfg.miniCalOpacity && OPACITY_LEVELS[cfg.miniCalOpacity]) {
         miniCalOpacity = cfg.miniCalOpacity;
@@ -3262,12 +3332,15 @@
           rawTitle = rawTitle.slice(DELETED_PREFIX.length);
         }
 
+        const rawDesc = ev.description || '';
+        const cleanDescForUi = stripOrigScheduleMarker(rawDesc);
+
         tasks.push({
           id: ev.id,
           calendarId: 'primary',
           colorId: color,
           title: rawTitle,
-          description: ev.description || '',
+          description: cleanDescForUi,
           dateLabel: `${mm}/${dd} (${dayOfWeek})`,
           dateInput: dateInput,
           time: timeStr,
@@ -3340,7 +3413,8 @@
         }
       }
     }
-
+  </script>
+  <script>
     // =========================================================================
     // 引っ張って更新（Pull-to-Refresh）
     // =========================================================================
@@ -3443,6 +3517,7 @@
         pane.addEventListener('touchcancel', finishPull, { passive: true });
       });
     }
+
     // =========================================================================
     // 3ページ全体の並び順（左・中央・右）＆ デフォルトページ制御
     // =========================================================================
@@ -3523,6 +3598,15 @@
       if (!sel) return;
       defaultPage = sel.value;
       localStorage.setItem(STORAGE_KEY_DEFAULT_PAGE, defaultPage);
+      schedulePushSettingsToGoogleAccount();
+    }
+
+    function changeShowDividerCalPreview() {
+      const sel = document.getElementById('settingShowDividerCalPreview');
+      if (!sel) return;
+      showDividerCalPreview = (sel.value === 'on');
+      localStorage.setItem(STORAGE_KEY_DIVIDER_PREVIEW, String(showDividerCalPreview));
+      renderTasks(latestTasksList);
       schedulePushSettingsToGoogleAccount();
     }
 
@@ -4098,6 +4182,7 @@
         setAppPaneIndex(startPaneIndex, true);
       }, { passive: true });
     }
+
     // =========================================================================
     // 入力パーサー＆タスク作成・更新・削除・先送り
     // =========================================================================
@@ -4601,6 +4686,35 @@
       }
     }
 
+    // 完了時の元日付保存・復元ヘルパー
+    const ORIG_MARKER_REGEX = /\n?\[orig:([^\]]+)\]\s*$/;
+
+    function stripOrigScheduleMarker(desc) {
+      if (!desc) return '';
+      return desc.replace(ORIG_MARKER_REGEX, '');
+    }
+
+    function attachOrigScheduleMarker(desc, ev) {
+      const cleaned = stripOrigScheduleMarker(desc || '');
+      const isAllDay = Boolean(ev.start && ev.start.date);
+      const payload = isAllDay
+        ? { allDay: true, startDate: ev.start.date, endDate: ev.end.date }
+        : { allDay: false, startDateTime: ev.start.dateTime, endDateTime: ev.end.dateTime };
+      const encoded = encodeURIComponent(JSON.stringify(payload));
+      return cleaned ? `${cleaned}\n[orig:${encoded}]` : `[orig:${encoded}]`;
+    }
+
+    function extractOrigScheduleMarker(desc) {
+      if (!desc) return null;
+      const m = desc.match(ORIG_MARKER_REGEX);
+      if (!m) return null;
+      try {
+        return JSON.parse(decodeURIComponent(m[1]));
+      } catch (e) {
+        return null;
+      }
+    }
+
     async function toggleTask(id, el) {
       el.closest('.task-item').style.opacity = '0.35';
       const isComplete = el.checked;
@@ -4611,12 +4725,15 @@
           title = title.slice(DELETED_PREFIX.length);
         }
 
+        const currentDesc = ev.description || '';
         const patchBody = {
           summary: title,
           colorId: isComplete ? COLOR_GRAPHITE : COLOR_PEACOCK
         };
 
         if (isComplete) {
+          // 完了にした日（今日）へ移動しつつ、元の予定日時を隠しマーカーに保持
+          patchBody.description = attachOrigScheduleMarker(currentDesc, ev);
           const now = new Date();
           const todayYMD = formatDateYMD(now);
           const isAllDay = Boolean(ev.start && ev.start.date);
@@ -4641,6 +4758,19 @@
 
             patchBody.start = { dateTime: formatDateTimeISO(newStart), timeZone: 'Asia/Tokyo', date: null };
             patchBody.end   = { dateTime: formatDateTimeISO(newEnd), timeZone: 'Asia/Tokyo', date: null };
+          }
+        } else {
+          // 完了から未完了に戻す場合、保持していた元の日付・時刻へ復元
+          const origMeta = extractOrigScheduleMarker(currentDesc);
+          patchBody.description = stripOrigScheduleMarker(currentDesc);
+          if (origMeta) {
+            if (origMeta.allDay && origMeta.startDate) {
+              patchBody.start = { date: origMeta.startDate, dateTime: null };
+              patchBody.end   = { date: origMeta.endDate || addDaysToYMD(origMeta.startDate, 1), dateTime: null };
+            } else if (!origMeta.allDay && origMeta.startDateTime) {
+              patchBody.start = { dateTime: origMeta.startDateTime, timeZone: 'Asia/Tokyo', date: null };
+              patchBody.end   = { dateTime: origMeta.endDateTime || origMeta.startDateTime, timeZone: 'Asia/Tokyo', date: null };
+            }
           }
         }
 
@@ -4830,10 +4960,22 @@
         if (title.startsWith(DELETED_PREFIX)) {
           title = title.slice(DELETED_PREFIX.length);
         }
-        await callGoogleCalendarApi(`/calendars/primary/events/${encodeURIComponent(id)}`, 'PATCH', {
+        const origMeta = extractOrigScheduleMarker(ev.description || '');
+        const patchBody = {
           summary: title,
+          description: stripOrigScheduleMarker(ev.description || ''),
           colorId: COLOR_PEACOCK
-        });
+        };
+        if (origMeta) {
+          if (origMeta.allDay && origMeta.startDate) {
+            patchBody.start = { date: origMeta.startDate, dateTime: null };
+            patchBody.end   = { date: origMeta.endDate || addDaysToYMD(origMeta.startDate, 1), dateTime: null };
+          } else if (!origMeta.allDay && origMeta.startDateTime) {
+            patchBody.start = { dateTime: origMeta.startDateTime, timeZone: 'Asia/Tokyo', date: null };
+            patchBody.end   = { dateTime: origMeta.endDateTime || origMeta.startDateTime, timeZone: 'Asia/Tokyo', date: null };
+          }
+        }
+        await callGoogleCalendarApi(`/calendars/primary/events/${encodeURIComponent(id)}`, 'PATCH', patchBody);
         const data = await fetchAllCalendarDataFromGoogle();
         applyApiResponseData(data);
       } catch (err) {
@@ -4917,6 +5059,9 @@
           title = DELETED_PREFIX + title;
         }
 
+        const origMarker = extractOrigScheduleMarker(ev.description || '');
+        const finalDesc = origMarker ? attachOrigScheduleMarker(description, { start: { date: origMarker.startDate, dateTime: origMarker.startDateTime }, end: { date: origMarker.endDate, dateTime: origMarker.endDateTime } }) : description;
+
         const wasAllDay = Boolean(ev.start && ev.start.date);
         const dateParts = dateStr.split('-').map(Number);
         const year = dateParts[0];
@@ -4925,7 +5070,7 @@
 
         const patchBody = {
           summary: title,
-          description: description
+          description: finalDesc
         };
 
         if (timeStr) {
@@ -5160,11 +5305,13 @@
         window.history.replaceState(null, '', cleanUrl);
       }
 
+      const forceSelect = localStorage.getItem(STORAGE_KEY_FORCE_SELECT_ACCT) === 'true';
       const exp = Number(localStorage.getItem(STORAGE_KEY_TOKEN_EXP) || '0');
       const savedEmail = localStorage.getItem(STORAGE_KEY_USER_EMAIL) || '';
-      if (!googleAccessToken || Date.now() >= exp - 60000) {
+
+      if (forceSelect || !googleAccessToken || Date.now() >= exp - 60000) {
         if (!requestNativeTokenRefresh()) {
-          if (savedEmail) {
+          if (!forceSelect && savedEmail) {
             try {
               await ensureValidToken();
               await pullSettingsFromGoogleAccount();
@@ -5200,9 +5347,10 @@
         }
         consumeNativeTokenFromHash();
         googleAccessToken = localStorage.getItem(STORAGE_KEY_ACCESS_TOKEN) || '';
+        const forceSelect = localStorage.getItem(STORAGE_KEY_FORCE_SELECT_ACCT) === 'true';
         const exp = Number(localStorage.getItem(STORAGE_KEY_TOKEN_EXP) || '0');
         if (!googleAccessToken || Date.now() >= exp - 60000) {
-          if (!requestNativeTokenRefresh()) {
+          if (!forceSelect && !requestNativeTokenRefresh()) {
             ensureValidToken().then(() => reloadTasks(true)).catch(() => {});
           }
           return;
@@ -5483,6 +5631,8 @@
       if (defSel) defSel.value = defaultPage;
       const sortSel = document.getElementById('settingSortOrder');
       if (sortSel) sortSel.value = taskSortOrder;
+      const prevSel = document.getElementById('settingShowDividerCalPreview');
+      if (prevSel) prevSel.value = showDividerCalPreview ? 'on' : 'off';
       const miniOpSel = document.getElementById('settingMiniCalOpacity');
       if (miniOpSel) miniOpSel.value = miniCalOpacity;
       const fullOpSel = document.getElementById('settingFullCalOpacity');
@@ -5923,6 +6073,33 @@
 
     function hasCalendarEventOnDate(dateKey) {
       return getExternalCalendarEventCount(dateKey) > 0;
+    }
+
+    function buildDividerCalPreviewHtml(dateKey) {
+      if (!showDividerCalPreview || !dateKey) return '';
+      const chips = [];
+      const holidayName = (currentHolidaysMap && currentHolidaysMap[dateKey]) || '';
+      if (holidayName) {
+        chips.push(`<span class="divider-cal-mini-chip holiday-mini" onclick="openDayEventsModalByDateKey('${escapeJsString(dateKey)}')">🎌 ${escapeHtml(holidayName)}</span>`);
+      }
+
+      const directEvs = (currentDirectCalEventsMap && currentDirectCalEventsMap[dateKey]) || [];
+      directEvs.forEach(ev => {
+        const tLabel = ev.time ? `${ev.time} ` : '';
+        chips.push(`<span class="divider-cal-mini-chip" onclick="openDayEventsModalByDateKey('${escapeJsString(dateKey)}')">📅 ${escapeHtml(tLabel + (ev.title || '(無題)'))}</span>`);
+      });
+
+      (currentCalendarsList || []).forEach(cal => {
+        if (cal.isPrimary) return;
+        const subEvs = (currentEventsByCalendar && currentEventsByCalendar[cal.id] && currentEventsByCalendar[cal.id][dateKey]) || [];
+        subEvs.forEach(ev => {
+          const tLabel = ev.time ? `${ev.time} ` : '';
+          chips.push(`<span class="divider-cal-mini-chip" onclick="openDayEventsModalByDateKey('${escapeJsString(dateKey)}')">📅 ${escapeHtml(tLabel + (ev.title || '(無題)'))}</span>`);
+        });
+      });
+
+      if (chips.length === 0) return '';
+      return `<div class="divider-cal-preview-row">${chips.join('')}</div>`;
     }
 
     function renderWeekCalendar() {
@@ -6672,6 +6849,7 @@
                 ? `<span class="cal-count-badge">📅 ${calCount}件</span>`
                 : '';
               htmlActive += `<div class="date-divider${styleInfo.className}" title="タップしてこの日の予定を表示" onclick="openDayEventsModalByDateKey('${escapeJsString(t.dateInput)}')">${escapeHtml(t.dateLabel)}${relHtml}${calCountHtml}</div>`;
+              htmlActive += buildDividerCalPreviewHtml(t.dateInput);
             }
 
             const itemOverdueClass = t.isOverdue ? ' overdue' : '';
