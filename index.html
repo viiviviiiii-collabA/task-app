@@ -2248,6 +2248,11 @@
         <span id="dayDetailTitle" class="day-detail-date"></span>
         <span id="dayDetailOffset" class="day-detail-offset"></span>
       </div>
+      <div class="form-group" id="dayDetailAccountFilterWrap" style="margin-bottom: 10px; display: none;">
+        <select id="dayDetailAccountFilter" title="表示するアカウント" onchange="changeDayDetailAccountFilter()" style="padding: 8px 10px; font-size: 13px; font-weight: bold;">
+          <option value="all">表示アカウント：すべて</option>
+        </select>
+      </div>
       <div id="dayDetailBody"></div>
       <div class="modal-actions">
         <button type="button" class="btn-cancel" onclick="closeDayEventsModal()">閉じる</button>
@@ -2851,6 +2856,7 @@
     let agendaEditableItems = [];
     let currentDayDetailDateKey = '';
     let currentDayDetailSourceView = '';
+    let currentDayDetailAccountFilter = 'all';
     let calColorRules = loadCalColorRules();
     let editingColorRuleIndex = -1;
     let customTaskOrderMap = loadCustomTaskOrderMap();
@@ -6796,6 +6802,42 @@
       }
     }
 
+    function populateDayDetailAccountFilter() {
+      const wrap = document.getElementById('dayDetailAccountFilterWrap');
+      const sel = document.getElementById('dayDetailAccountFilter');
+      if (!wrap || !sel) return;
+
+      const list = multiAccountsList || [];
+      if (list.length <= 1) {
+        currentDayDetailAccountFilter = 'all';
+        wrap.style.display = 'none';
+        return;
+      }
+
+      wrap.style.display = 'block';
+      let optionsHtml = `<option value="all">表示アカウント：すべて</option>`;
+      list.forEach(acct => {
+        if (!acct || !acct.email) return;
+        const emailLower = acct.email.toLowerCase();
+        const role = acct.isPrimary ? 'メイン' : '追加';
+        optionsHtml += `<option value="${escapeHtml(emailLower)}">${escapeHtml(acct.email)}（${role}）</option>`;
+      });
+      sel.innerHTML = optionsHtml;
+
+      const valid = [...sel.options].some(o => o.value === currentDayDetailAccountFilter);
+      sel.value = valid ? currentDayDetailAccountFilter : 'all';
+      currentDayDetailAccountFilter = sel.value;
+    }
+
+    function changeDayDetailAccountFilter() {
+      const sel = document.getElementById('dayDetailAccountFilter');
+      if (!sel) return;
+      currentDayDetailAccountFilter = sel.value || 'all';
+      if (currentDayDetailDateKey) {
+        renderDayEventsModalContent(currentDayDetailDateKey, currentDayDetailSourceView);
+      }
+    }
+
     function renderDayEventsModalContent(dateKey, sourceView = '') {
       const parts = dateKey.split('-');
       if (parts.length !== 3) return;
@@ -6818,6 +6860,8 @@
       const offsetEl = document.getElementById('dayDetailOffset');
       const bodyEl = document.getElementById('dayDetailBody');
       if (!titleEl || !offsetEl || !bodyEl) return;
+
+      populateDayDetailAccountFilter();
 
       titleEl.textContent = `${y}年 ${shortDate} (${dowLabel})`;
       titleEl.className = 'day-detail-date';
@@ -6852,35 +6896,19 @@
       }
 
       dayDetailEditableItems = [];
-      const directList = (currentDirectCalEventsMap && currentDirectCalEventsMap[dateKey]) || [];
 
-      directList.forEach(ev => {
-        if (sourceView && !isAccountVisibleInView(ev.accountEmail, sourceView)) return;
-        dayDetailEditableItems.push({
-          id: ev.id || '',
-          calendarId: ev.calendarId || 'primary',
-          accountEmail: ev.accountEmail || '',
-          sourceLabel: '📅 マイカレンダー（直接記入）',
-          title: ev.title || '',
-          time: ev.time || '終日',
-          startTime: ev.startTime || '',
-          endTime: ev.endTime || '',
-          dateInput: ev.dateInput || dateKey,
-          description: ev.description || ''
-        });
-      });
-
-      (currentCalendarsList || []).forEach(cal => {
-        if (cal.isPrimary) return;
-        if (sourceView && !isAccountVisibleInView(cal.accountEmail, sourceView)) return;
-        const evs = (currentEventsByCalendar && currentEventsByCalendar[cal.id] && currentEventsByCalendar[cal.id][dateKey]) || [];
-        evs.forEach(ev => {
-          if (sourceView && !isAccountVisibleInView(ev.accountEmail || cal.accountEmail, sourceView)) return;
+      if (currentDayDetailAccountFilter === 'all') {
+        // 「すべて」選択時は共通の重複整理＆優先アカウント設定を反映
+        const entries = getDeduplicatedCalendarEntriesForDate(dateKey, sourceView || 'divider', { includeGrape: false });
+        entries.forEach(({ ev, calObj, isDirect, accountEmail }) => {
+          const sourceLabel = isDirect
+            ? '📅 マイカレンダー（直接記入）'
+            : `📅 ${(calObj && (calObj.displayName || calObj.name)) || '連携カレンダー'}`;
           dayDetailEditableItems.push({
             id: ev.id || '',
-            calendarId: ev.calendarId || cal.rawCalId || cal.id,
-            accountEmail: ev.accountEmail || cal.accountEmail || '',
-            sourceLabel: `📅 ${cal.displayName || cal.name}`,
+            calendarId: ev.calendarId || (calObj && (calObj.rawCalId || calObj.id)) || 'primary',
+            accountEmail: accountEmail || ev.accountEmail || (calObj && calObj.accountEmail) || '',
+            sourceLabel: sourceLabel,
             title: ev.title || '',
             time: ev.time || '終日',
             startTime: ev.startTime || '',
@@ -6889,7 +6917,50 @@
             description: ev.description || ''
           });
         });
-      });
+      } else {
+        // 特定アカウント選択時はそのアカウントの予定だけを表示
+        const targetEmail = currentDayDetailAccountFilter.toLowerCase();
+        const directList = (currentDirectCalEventsMap && currentDirectCalEventsMap[dateKey]) || [];
+        directList.forEach(ev => {
+          const evEmail = String(ev.accountEmail || (getMainAccountObj() && getMainAccountObj().email) || '').toLowerCase();
+          if (evEmail !== targetEmail) return;
+          if (isCompletedOrDeletedTaskEvent(ev)) return;
+          dayDetailEditableItems.push({
+            id: ev.id || '',
+            calendarId: ev.calendarId || 'primary',
+            accountEmail: ev.accountEmail || '',
+            sourceLabel: '📅 マイカレンダー（直接記入）',
+            title: ev.title || '',
+            time: ev.time || '終日',
+            startTime: ev.startTime || '',
+            endTime: ev.endTime || '',
+            dateInput: ev.dateInput || dateKey,
+            description: ev.description || ''
+          });
+        });
+
+        (currentCalendarsList || []).forEach(cal => {
+          if (cal.isPrimary) return;
+          const calEmail = String(cal.accountEmail || '').toLowerCase();
+          if (calEmail !== targetEmail) return;
+          const evs = (currentEventsByCalendar && currentEventsByCalendar[cal.id] && currentEventsByCalendar[cal.id][dateKey]) || [];
+          evs.forEach(ev => {
+            if (isCompletedOrDeletedTaskEvent(ev)) return;
+            dayDetailEditableItems.push({
+              id: ev.id || '',
+              calendarId: ev.calendarId || cal.rawCalId || cal.id,
+              accountEmail: ev.accountEmail || cal.accountEmail || '',
+              sourceLabel: `📅 ${cal.displayName || cal.name}`,
+              title: ev.title || '',
+              time: ev.time || '終日',
+              startTime: ev.startTime || '',
+              endTime: ev.endTime || '',
+              dateInput: ev.dateInput || dateKey,
+              description: ev.description || ''
+            });
+          });
+        });
+      }
 
       if (dayDetailEditableItems.length > 0) {
         html += `<div class="day-detail-section-title">カレンダーの予定（タップで編集）</div>`;
