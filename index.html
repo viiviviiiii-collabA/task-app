@@ -2002,6 +2002,15 @@
       cursor: not-allowed;
     }
   </style>
+  <script>
+    window.addEventListener('error', (e) => {
+      const el = document.getElementById('paneActive');
+      if (el && el.textContent.includes('読み込み中')) {
+        el.innerHTML = '<p class="status-msg">起動エラー: ' + (e.message || 'unknown') + '（' + (e.lineno || 0) + '行目）</p>';
+      }
+    });
+  </script>
+</head>
 </head>
 <body>
   <!-- 初回起動時・未ログイン時の全画面Googleログイン画面 -->
@@ -2904,6 +2913,17 @@
       }
     }
 
+  function pruneDateMapForCache(dateMap, minYmd, maxYmd) {
+      const out = {};
+      if (!dateMap || typeof dateMap !== 'object') return out;
+      Object.keys(dateMap).forEach((k) => {
+        if (k >= minYmd && k <= maxYmd) {
+          out[k] = dateMap[k];
+        }
+      });
+      return out;
+    }
+
     function saveCachedAppData(data) {
       try {
         const mainAcct = getMainAccountObj();
@@ -2918,7 +2938,21 @@
           directCalendarEvents: data.directCalendarEvents || {},
           eventsByCalendar: data.eventsByCalendar || {}
         };
-        localStorage.setItem(STORAGE_KEY_DATA_CACHE, JSON.stringify(payload));
+        try {
+          localStorage.setItem(STORAGE_KEY_DATA_CACHE, JSON.stringify(payload));
+        } catch (quotaErr) {
+          const now = new Date();
+          const minYmd = formatDateYMD(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+          const maxYmd = formatDateYMD(new Date(now.getFullYear(), now.getMonth() + 3, 1));
+          const trimmedEventsByCal = {};
+          Object.keys(payload.eventsByCalendar).forEach((cId) => {
+            trimmedEventsByCal[cId] = pruneDateMapForCache(payload.eventsByCalendar[cId], minYmd, maxYmd);
+          });
+          payload.calendarEvents = pruneDateMapForCache(payload.calendarEvents, minYmd, maxYmd);
+          payload.directCalendarEvents = pruneDateMapForCache(payload.directCalendarEvents, minYmd, maxYmd);
+          payload.eventsByCalendar = trimmedEventsByCal;
+          localStorage.setItem(STORAGE_KEY_DATA_CACHE, JSON.stringify(payload));
+        }
       } catch (e) {}
     }
 
@@ -3190,7 +3224,9 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(err => console.error('SW登録失敗:', err));
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+          .then((reg) => { reg.update().catch(() => {}); })
+          .catch((err) => console.error('SW登録失敗:', err));
       });
     }
 
@@ -6264,14 +6300,8 @@
 
         const mainAcct = getMainAccountObj();
         const exp = Number((mainAcct && mainAcct.expiresAt) || localStorage.getItem(STORAGE_KEY_TOKEN_EXP) || '0');
-        const savedEmail = (mainAcct && mainAcct.email) || localStorage.getItem(STORAGE_KEY_USER_EMAIL) || '';
 
         if (forceSelect || !googleAccessToken || Date.now() >= exp - 60000) {
-          // 1. TWA環境ならネイティブサイレント更新を1回のみ試行（ポップアップは出さない）
-          if (!forceSelect && requestNativeTokenRefresh(savedEmail, googleAccessToken)) {
-            return;
-          }
-          // 2. Web自動ポップアップは呼ばず、キャッシュがあれば通知ピル・なければログイン画面を表示
           if (hadCache) {
             showSyncStatusPill('reauth', '再ログインが必要です', '再ログイン', 'login', true);
           } else {
@@ -6320,10 +6350,7 @@
           return;
         }
 
-        if (forceSelect || !googleAccessToken || Date.now() >= exp - 60000) {
-          if (!forceSelect && requestNativeTokenRefresh(savedEmail, googleAccessToken)) {
-            return;
-          }
+       if (forceSelect || !googleAccessToken || Date.now() >= exp - 60000) {
           if (hasLoadedData) {
             showSyncStatusPill('reauth', '再ログインが必要です', '再ログイン', 'login', true);
           } else {
