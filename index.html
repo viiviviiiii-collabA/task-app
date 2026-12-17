@@ -892,13 +892,13 @@
       margin: -4px 0 8px 0;
       padding: 0 2px;
     }
-    .divider-cal-mini-chip {
+.divider-cal-mini-chip {
       display: inline-flex;
       align-items: center;
       gap: 4px;
       font-size: 11px;
       line-height: 1.3;
-      color: var(--text-muted);
+      color: var(--text-main);
       background: var(--bg-sub);
       border: 1px solid var(--border-main);
       border-radius: 6px;
@@ -1216,7 +1216,7 @@
     input:focus, select:focus, textarea:focus {
       border-color: var(--accent);
     }
-    input:disabled {
+    input:disabled, select:disabled {
       opacity: 0.45;
       cursor: not-allowed;
     }
@@ -2328,6 +2328,26 @@
         </select>
       </div>
 
+      <div class="opacity-grid">
+        <div class="opacity-col">
+          <label for="settingDividerCalColor">日付区切り線下の予定の色</label>
+          <select id="settingDividerCalColor" onchange="changeDividerCalColorSettings()">
+            <option value="on">色を反映する</option>
+            <option value="off">反映しない（単色）</option>
+          </select>
+        </div>
+        <div class="opacity-col">
+          <label for="settingDividerCalOpacity">予定の色の濃さ</label>
+          <select id="settingDividerCalOpacity" onchange="changeDividerCalColorSettings()">
+            <option value="ultra_light">超薄</option>
+            <option value="light">薄め</option>
+            <option value="normal">標準</option>
+            <option value="dark">濃いめ</option>
+            <option value="strong">特濃</option>
+          </select>
+        </div>
+      </div>
+
       <hr class="modal-section-divider">
 
       <div class="form-group">
@@ -2482,6 +2502,8 @@
     const STORAGE_KEY_COLOR_RULES       = 'task_pwa_cal_color_rules';
     const STORAGE_KEY_SORT_ORDER        = 'task_pwa_sort_order';
     const STORAGE_KEY_DIVIDER_PREVIEW   = 'task_pwa_show_divider_cal_preview';
+    const STORAGE_KEY_DIVIDER_COLOR     = 'task_pwa_divider_cal_color';
+    const STORAGE_KEY_DIVIDER_OPACITY   = 'task_pwa_divider_cal_opacity';
     const STORAGE_KEY_BG_THEME          = 'task_pwa_bg_theme';
     const STORAGE_KEY_ACCENT_COLOR      = 'task_pwa_accent_color';
     const STORAGE_KEY_PAGE_ORDER        = 'task_pwa_page_order_v2';
@@ -2803,6 +2825,9 @@
     if (!OPACITY_LEVELS[fullCalOpacity]) fullCalOpacity = 'normal';
 
     let showDividerCalPreview = localStorage.getItem(STORAGE_KEY_DIVIDER_PREVIEW) !== 'false';
+    let showDividerCalColor = localStorage.getItem(STORAGE_KEY_DIVIDER_COLOR) !== 'false';
+    let dividerCalOpacity = localStorage.getItem(STORAGE_KEY_DIVIDER_OPACITY) || 'normal';
+    if (!OPACITY_LEVELS[dividerCalOpacity]) dividerCalOpacity = 'normal';
 
     const TAB_ORDER = ['active', 'completed', 'deleted'];
     let currentTab = 'active';
@@ -3643,6 +3668,8 @@
         defaultPage: defaultPage,
         taskSortOrder: taskSortOrder,
         showDividerCalPreview: showDividerCalPreview,
+        showDividerCalColor: showDividerCalColor,
+        dividerCalOpacity: dividerCalOpacity,
         miniCalOpacity: miniCalOpacity,
         fullCalOpacity: fullCalOpacity,
         calColorRules: calColorRules,
@@ -3676,6 +3703,14 @@
       if (typeof cfg.showDividerCalPreview === 'boolean') {
         showDividerCalPreview = cfg.showDividerCalPreview;
         localStorage.setItem(STORAGE_KEY_DIVIDER_PREVIEW, String(showDividerCalPreview));
+      }
+      if (typeof cfg.showDividerCalColor === 'boolean') {
+        showDividerCalColor = cfg.showDividerCalColor;
+        localStorage.setItem(STORAGE_KEY_DIVIDER_COLOR, String(showDividerCalColor));
+      }
+      if (cfg.dividerCalOpacity && OPACITY_LEVELS[cfg.dividerCalOpacity]) {
+        dividerCalOpacity = cfg.dividerCalOpacity;
+        localStorage.setItem(STORAGE_KEY_DIVIDER_OPACITY, dividerCalOpacity);
       }
       if (cfg.miniCalOpacity && OPACITY_LEVELS[cfg.miniCalOpacity]) {
         miniCalOpacity = cfg.miniCalOpacity;
@@ -3934,6 +3969,7 @@
         accountEmail: mainEmail,
         name: primaryCalName,
         displayName: `マイカレンダー（${primaryCalName}）`,
+        backgroundColor: primaryCalMeta.backgroundColor || '',
         isPrimary: true,
         isMainPrimary: true,
         canWrite: true
@@ -3952,6 +3988,7 @@
           accountEmail: mainEmail,
           name: cName,
           displayName: cName,
+          backgroundColor: c.backgroundColor || '',
           isPrimary: false,
           isMainPrimary: false,
           canWrite: canWrite,
@@ -4115,6 +4152,7 @@
               accountEmail: secAcct.email,
               name: displayName,
               displayName: displayName,
+              backgroundColor: c.backgroundColor || '',
               isPrimary: false,
               isMainPrimary: false,
               canWrite: canWrite,
@@ -4436,6 +4474,26 @@
       if (!sel) return;
       showDividerCalPreview = (sel.value === 'on');
       localStorage.setItem(STORAGE_KEY_DIVIDER_PREVIEW, String(showDividerCalPreview));
+      if (hasLoadedData) {
+        renderTasks(latestTasksList);
+      }
+      schedulePushSettingsToGoogleAccount();
+    }
+
+    function changeDividerCalColorSettings() {
+      const colorSel = document.getElementById('settingDividerCalColor');
+      const opSel = document.getElementById('settingDividerCalOpacity');
+      if (colorSel) {
+        showDividerCalColor = (colorSel.value === 'on');
+        localStorage.setItem(STORAGE_KEY_DIVIDER_COLOR, String(showDividerCalColor));
+      }
+      if (opSel && OPACITY_LEVELS[opSel.value]) {
+        dividerCalOpacity = opSel.value;
+        localStorage.setItem(STORAGE_KEY_DIVIDER_OPACITY, dividerCalOpacity);
+      }
+      if (opSel) {
+        opSel.disabled = !showDividerCalColor;
+      }
       if (hasLoadedData) {
         renderTasks(latestTasksList);
       }
@@ -6656,6 +6714,13 @@
       if (sortSel) sortSel.value = taskSortOrder;
       const prevSel = document.getElementById('settingShowDividerCalPreview');
       if (prevSel) prevSel.value = showDividerCalPreview ? 'on' : 'off';
+      const divColorSel = document.getElementById('settingDividerCalColor');
+      if (divColorSel) divColorSel.value = showDividerCalColor ? 'on' : 'off';
+      const divOpSel = document.getElementById('settingDividerCalOpacity');
+      if (divOpSel) {
+        divOpSel.value = dividerCalOpacity;
+        divOpSel.disabled = !showDividerCalColor;
+      }
       const miniOpSel = document.getElementById('settingMiniCalOpacity');
       if (miniOpSel) miniOpSel.value = miniCalOpacity;
       const fullOpSel = document.getElementById('settingFullCalOpacity');
@@ -7117,6 +7182,36 @@
       return getExternalCalendarEventCount(dateKey, viewKey) > 0;
     }
 
+    ffunction hexToRgbString(hex) {
+      if (!hex || typeof hex !== 'string') return '';
+      let clean = hex.trim().replace('#', '');
+      if (clean.length === 3) {
+        clean = clean.split('').map(ch => ch + ch).join('');
+      }
+      if (!/^[0-9a-fA-F]{6}$/.test(clean)) return '';
+      const r = parseInt(clean.slice(0, 2), 16);
+      const g = parseInt(clean.slice(2, 4), 16);
+      const b = parseInt(clean.slice(4, 6), 16);
+      return `${r}, ${g}, ${b}`;
+    }
+
+    function getDividerCalChipStyle(ev, calObj) {
+      if (!showDividerCalColor) return '';
+      let rgb = '';
+      if (ev && ev.colorId) {
+        const found = GOOGLE_EVENT_COLORS.find(c => c.id === String(ev.colorId));
+        if (found && found.rgb) rgb = found.rgb;
+      }
+      if (!rgb && calObj && calObj.backgroundColor) {
+        rgb = hexToRgbString(calObj.backgroundColor);
+      }
+      if (!rgb) {
+        rgb = '138, 180, 248';
+      }
+      const levelObj = OPACITY_LEVELS[dividerCalOpacity] || OPACITY_LEVELS.normal;
+      return `background-color: rgba(${rgb}, ${levelObj.alpha}); border-color: rgb(${rgb}); border-width: ${levelObj.borderWidth}; color: var(--text-main);`;
+    }
+
     function buildDividerCalPreviewHtml(dateKey) {
       if (!showDividerCalPreview || !dateKey) return '';
       const chips = [];
@@ -7125,11 +7220,14 @@
         chips.push(`<span class="divider-cal-mini-chip holiday-mini" onclick="openDayEventsModalByDateKey('${escapeJsString(dateKey)}', 'divider')">🎌 ${escapeHtml(holidayName)}</span>`);
       }
 
+      const primaryCal = (currentCalendarsList || []).find(c => c.isMainPrimary || c.key === 'primary') || null;
       const directEvs = (currentDirectCalEventsMap && currentDirectCalEventsMap[dateKey]) || [];
       directEvs.forEach(ev => {
         if (!isAccountVisibleInView(ev.accountEmail, 'divider')) return;
         const tLabel = ev.time ? `${ev.time} ` : '';
-        chips.push(`<span class="divider-cal-mini-chip" onclick="openDayEventsModalByDateKey('${escapeJsString(dateKey)}', 'divider')">📅 ${escapeHtml(tLabel + (ev.title || '(無題)'))}</span>`);
+        const chipStyle = getDividerCalChipStyle(ev, primaryCal);
+        const stAttr = chipStyle ? ` style="${chipStyle}"` : '';
+        chips.push(`<span class="divider-cal-mini-chip"${stAttr} onclick="openDayEventsModalByDateKey('${escapeJsString(dateKey)}', 'divider')">📅 ${escapeHtml(tLabel + (ev.title || '(無題)'))}</span>`);
       });
 
       (currentCalendarsList || []).forEach(cal => {
@@ -7139,7 +7237,9 @@
         subEvs.forEach(ev => {
           if (!isAccountVisibleInView(ev.accountEmail || cal.accountEmail, 'divider')) return;
           const tLabel = ev.time ? `${ev.time} ` : '';
-          chips.push(`<span class="divider-cal-mini-chip" onclick="openDayEventsModalByDateKey('${escapeJsString(dateKey)}', 'divider')">📅 ${escapeHtml(tLabel + (ev.title || '(無題)'))}</span>`);
+          const chipStyle = getDividerCalChipStyle(ev, cal);
+          const stAttr = chipStyle ? ` style="${chipStyle}"` : '';
+          chips.push(`<span class="divider-cal-mini-chip"${stAttr} onclick="openDayEventsModalByDateKey('${escapeJsString(dateKey)}', 'divider')">📅 ${escapeHtml(tLabel + (ev.title || '(無題)'))}</span>`);
         });
       });
 
