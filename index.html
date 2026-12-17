@@ -7182,7 +7182,7 @@
       return getExternalCalendarEventCount(dateKey, viewKey) > 0;
     }
 
-    ffunction hexToRgbString(hex) {
+    function hexToRgbString(hex) {
       if (!hex || typeof hex !== 'string') return '';
       let clean = hex.trim().replace('#', '');
       if (clean.length === 3) {
