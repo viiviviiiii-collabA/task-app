@@ -3198,8 +3198,6 @@
     // Google Identity Services (OAuth 2.0) 認証管理
     // ※ポップアップブロック防止のため、自動ログイン／自動更新で requestAccessToken は呼ばない
     // =========================================================================
-    let isAddingSecondaryAccount = false;
-
     function initGoogleAuth() {
       if (!window.google || !google.accounts || !google.accounts.oauth2) {
         setTimeout(initGoogleAuth, 150);
