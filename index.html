@@ -7162,8 +7162,74 @@
       ).join('<span class="note-sep"> , </span>');
     }
 
+    function buildEventDupKey(title, startTime, endTime) {
+      const cleanTitle = String(title || '').trim();
+      if (!cleanTitle) return '';
+      return `${cleanTitle}|${startTime || ''}|${endTime || ''}`;
+    }
+
+    function getDividerCalChipEntries(dateKey) {
+      if (!dateKey) return [];
+
+      const activeTaskIds = new Set();
+      const activeTaskKeys = new Set();
+      (latestTasksList || []).forEach(t => {
+        if (!t || t.isCompleted || t.isDeleted) return;
+        if (t.id) activeTaskIds.add(t.id);
+        if (t.dateInput === dateKey) {
+          const key = buildEventDupKey(t.title, t.time || '', t.endTime || '');
+          if (key) activeTaskKeys.add(key);
+        }
+      });
+
+      const entries = [];
+      const seenIds = new Set();
+      const seenKeys = new Set();
+
+      const tryPush = (ev, calObj) => {
+        if (!ev) return;
+        // 未完了タスクと同一ID、または同日・同タイトル・同時間の予定を除外
+        if (ev.id && activeTaskIds.has(ev.id)) return;
+        const startT = ev.isAllDay ? '' : (ev.startTime || '');
+        const endT = ev.isAllDay ? '' : (ev.endTime || '');
+        const dupKey = buildEventDupKey(ev.title, startT, endT);
+        if (dupKey && activeTaskKeys.has(dupKey)) return;
+
+        // 共有カレンダー同士で全く同じ通常予定が重複するのも防止
+        if (ev.id && seenIds.has(ev.id)) return;
+        if (dupKey && seenKeys.has(dupKey)) return;
+
+        if (ev.id) seenIds.add(ev.id);
+        if (dupKey) seenKeys.add(dupKey);
+        entries.push({ ev, calObj });
+      };
+
+      const primaryCal = (currentCalendarsList || []).find(c => c.isMainPrimary || c.key === 'primary') || null;
+      const directEvs = (currentDirectCalEventsMap && currentDirectCalEventsMap[dateKey]) || [];
+      directEvs.forEach(ev => {
+        if (!isAccountVisibleInView(ev.accountEmail, 'divider')) return;
+        tryPush(ev, primaryCal);
+      });
+
+      (currentCalendarsList || []).forEach(cal => {
+        if (cal.isPrimary) return;
+        if (!isAccountVisibleInView(cal.accountEmail, 'divider')) return;
+        const subEvs = (currentEventsByCalendar && currentEventsByCalendar[cal.id] && currentEventsByCalendar[cal.id][dateKey]) || [];
+        subEvs.forEach(ev => {
+          if (!isAccountVisibleInView(ev.accountEmail || cal.accountEmail, 'divider')) return;
+          tryPush(ev, cal);
+        });
+      });
+
+      return entries;
+    }
+
     function getExternalCalendarEventCount(dateKey, viewKey = 'divider') {
       if (!dateKey) return 0;
+      if (viewKey === 'divider') {
+        return getDividerCalChipEntries(dateKey).length;
+      }
+
       const directList = (currentDirectCalEventsMap && currentDirectCalEventsMap[dateKey]) || [];
       let count = directList.filter(ev => isAccountVisibleInView(ev.accountEmail, viewKey)).length;
 
@@ -7220,27 +7286,12 @@
         chips.push(`<span class="divider-cal-mini-chip holiday-mini" onclick="openDayEventsModalByDateKey('${escapeJsString(dateKey)}', 'divider')">🎌 ${escapeHtml(holidayName)}</span>`);
       }
 
-      const primaryCal = (currentCalendarsList || []).find(c => c.isMainPrimary || c.key === 'primary') || null;
-      const directEvs = (currentDirectCalEventsMap && currentDirectCalEventsMap[dateKey]) || [];
-      directEvs.forEach(ev => {
-        if (!isAccountVisibleInView(ev.accountEmail, 'divider')) return;
+      const entries = getDividerCalChipEntries(dateKey);
+      entries.forEach(({ ev, calObj }) => {
         const tLabel = ev.time ? `${ev.time} ` : '';
-        const chipStyle = getDividerCalChipStyle(ev, primaryCal);
+        const chipStyle = getDividerCalChipStyle(ev, calObj);
         const stAttr = chipStyle ? ` style="${chipStyle}"` : '';
         chips.push(`<span class="divider-cal-mini-chip"${stAttr} onclick="openDayEventsModalByDateKey('${escapeJsString(dateKey)}', 'divider')">📅 ${escapeHtml(tLabel + (ev.title || '(無題)'))}</span>`);
-      });
-
-      (currentCalendarsList || []).forEach(cal => {
-        if (cal.isPrimary) return;
-        if (!isAccountVisibleInView(cal.accountEmail, 'divider')) return;
-        const subEvs = (currentEventsByCalendar && currentEventsByCalendar[cal.id] && currentEventsByCalendar[cal.id][dateKey]) || [];
-        subEvs.forEach(ev => {
-          if (!isAccountVisibleInView(ev.accountEmail || cal.accountEmail, 'divider')) return;
-          const tLabel = ev.time ? `${ev.time} ` : '';
-          const chipStyle = getDividerCalChipStyle(ev, cal);
-          const stAttr = chipStyle ? ` style="${chipStyle}"` : '';
-          chips.push(`<span class="divider-cal-mini-chip"${stAttr} onclick="openDayEventsModalByDateKey('${escapeJsString(dateKey)}', 'divider')">📅 ${escapeHtml(tLabel + (ev.title || '(無題)'))}</span>`);
-        });
       });
 
       if (chips.length === 0) return '';
