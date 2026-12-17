@@ -2271,6 +2271,12 @@
         </div>
       </div>
 
+      <div class="form-group">
+        <label for="settingDedupPriorityAccount">通常予定が重複したときに優先するアカウント</label>
+        <select id="settingDedupPriorityAccount" onchange="changeDedupPriorityAccount()"></select>
+        <p class="modal-subtitle" style="margin: 5px 0 0 0;">共有カレンダー等で同じ予定が複数アカウントにある場合、選択したアカウント側の予定（色・カレンダー名・編集先）を優先して1件に表示します。</p>
+      </div>
+
       <hr class="modal-section-divider">
 
       <div class="form-group">
@@ -2501,9 +2507,10 @@
     const STORAGE_KEY_FORCE_SELECT_ACCT = 'task_pwa_force_select_account';
     const STORAGE_KEY_COLOR_RULES       = 'task_pwa_cal_color_rules';
     const STORAGE_KEY_SORT_ORDER        = 'task_pwa_sort_order';
-    const STORAGE_KEY_DIVIDER_PREVIEW   = 'task_pwa_show_divider_cal_preview';
-    const STORAGE_KEY_DIVIDER_COLOR     = 'task_pwa_divider_cal_color';
-    const STORAGE_KEY_DIVIDER_OPACITY   = 'task_pwa_divider_cal_opacity';
+    const STORAGE_KEY_DIVIDER_PREVIEW     = 'task_pwa_show_divider_cal_preview';
+    const STORAGE_KEY_DIVIDER_COLOR       = 'task_pwa_divider_cal_color';
+    const STORAGE_KEY_DIVIDER_OPACITY     = 'task_pwa_divider_cal_opacity';
+    const STORAGE_KEY_DEDUP_PRIORITY_ACCT = 'task_pwa_dedup_priority_acct';
     const STORAGE_KEY_BG_THEME          = 'task_pwa_bg_theme';
     const STORAGE_KEY_ACCENT_COLOR      = 'task_pwa_accent_color';
     const STORAGE_KEY_PAGE_ORDER        = 'task_pwa_page_order_v2';
@@ -2828,6 +2835,7 @@
     let showDividerCalColor = localStorage.getItem(STORAGE_KEY_DIVIDER_COLOR) !== 'false';
     let dividerCalOpacity = localStorage.getItem(STORAGE_KEY_DIVIDER_OPACITY) || 'normal';
     if (!OPACITY_LEVELS[dividerCalOpacity]) dividerCalOpacity = 'normal';
+    let dedupPriorityAccountEmail = localStorage.getItem(STORAGE_KEY_DEDUP_PRIORITY_ACCT) || '';
 
     const TAB_ORDER = ['active', 'completed', 'deleted'];
     let currentTab = 'active';
@@ -3545,7 +3553,48 @@
             </div>
           </div>
         `;
-      }).join('');
+     }).join('');
+      populateDedupPriorityAccountSelect();
+    }
+
+    function populateDedupPriorityAccountSelect() {
+      const sel = document.getElementById('settingDedupPriorityAccount');
+      if (!sel) return;
+
+      const list = multiAccountsList || [];
+      let optionsHtml = `<option value="">自動（メインアカウントを優先）</option>`;
+      list.forEach(acct => {
+        if (!acct || !acct.email) return;
+        const emailLower = acct.email.toLowerCase();
+        const role = acct.isPrimary ? 'メイン' : '追加';
+        optionsHtml += `<option value="${escapeHtml(emailLower)}">${escapeHtml(acct.email)}（${role}）</option>`;
+      });
+      sel.innerHTML = optionsHtml;
+
+      const targetVal = String(dedupPriorityAccountEmail || '').toLowerCase();
+      if (targetVal && [...sel.options].some(o => o.value === targetVal)) {
+        sel.value = targetVal;
+      } else {
+        sel.value = '';
+      }
+    }
+
+    function changeDedupPriorityAccount() {
+      const sel = document.getElementById('settingDedupPriorityAccount');
+      if (!sel) return;
+      dedupPriorityAccountEmail = String(sel.value || '').trim().toLowerCase();
+      if (dedupPriorityAccountEmail) {
+        localStorage.setItem(STORAGE_KEY_DEDUP_PRIORITY_ACCT, dedupPriorityAccountEmail);
+      } else {
+        localStorage.removeItem(STORAGE_KEY_DEDUP_PRIORITY_ACCT);
+      }
+      renderWeekCalendar();
+      renderMonthCalendar();
+      renderFullAgendaPane();
+      if (hasLoadedData) {
+        renderTasks(latestTasksList);
+      }
+      schedulePushSettingsToGoogleAccount();
     }
 
     function reauthSecondaryAccount(email) {
@@ -3564,6 +3613,11 @@
       if (multiAccountsList[idx].isPrimary) return;
 
       const removed = multiAccountsList.splice(idx, 1)[0];
+      if (dedupPriorityAccountEmail.toLowerCase() === email.toLowerCase()) {
+        dedupPriorityAccountEmail = '';
+        localStorage.removeItem(STORAGE_KEY_DEDUP_PRIORITY_ACCT);
+        schedulePushSettingsToGoogleAccount();
+      }
       saveMultiAccountsList();
 
       if (removed && removed.accessToken && window.google && google.accounts && google.accounts.oauth2) {
@@ -3612,6 +3666,8 @@
       hasLoadedData = false;
       isDataSyncing = false;
       inFlightReloadPromise = null;
+      dedupPriorityAccountEmail = '';
+      localStorage.removeItem(STORAGE_KEY_DEDUP_PRIORITY_ACCT);
       localStorage.removeItem(STORAGE_KEY_NATIVE_MODE);
       localStorage.setItem(STORAGE_KEY_FORCE_SELECT_ACCT, 'true');
       sessionStorage.removeItem('native_refresh_attempted');
@@ -3674,7 +3730,8 @@
         fullCalOpacity: fullCalOpacity,
         calColorRules: calColorRules,
         skipHolidaysOnPostpone: skipHolidaysOnPostpone,
-        accountVisibilityMap: buildAccountVisibilityMap()
+        accountVisibilityMap: buildAccountVisibilityMap(),
+        dedupPriorityAccountEmail: dedupPriorityAccountEmail
       };
     }
 
@@ -3740,6 +3797,14 @@
           }
         });
         saveMultiAccountsList();
+      }
+      if (typeof cfg.dedupPriorityAccountEmail === 'string') {
+        dedupPriorityAccountEmail = cfg.dedupPriorityAccountEmail.trim().toLowerCase();
+        if (dedupPriorityAccountEmail) {
+          localStorage.setItem(STORAGE_KEY_DEDUP_PRIORITY_ACCT, dedupPriorityAccountEmail);
+        } else {
+          localStorage.removeItem(STORAGE_KEY_DEDUP_PRIORITY_ACCT);
+        }
       }
 
       applyAppearanceSettings();
@@ -4586,50 +4651,63 @@
 
     function collectAgendaItemsForDay(dateKey, dateLabel) {
       const dayEntries = [];
-
       const directEvs = (currentDirectCalEventsMap && currentDirectCalEventsMap[dateKey]) || [];
-      if (agendaFilterMode !== 'task_only') {
-        directEvs.forEach(ev => {
-          if (!isAccountVisibleInView(ev.accountEmail, 'agenda')) return;
-          dayEntries.push({
-            kind: 'cal-direct',
-            groupKey: 'primary_direct',
-            groupTitle: '📅 マイカレンダー（直接記入）',
-            dateKey: dateKey,
-            dateLabel: dateLabel,
-            isAllDay: ev.isAllDay,
-            sortTime: ev.startTime || '99:99',
-            title: ev.title || '(無題)',
-            sourceLabel: '📅 マイカレンダー（直接記入）',
-            timeLabel: ev.time || '終日',
-            description: ev.description || '',
-            editType: 'cal',
-            editObj: ev
-          });
-        });
 
-        (currentCalendarsList || []).forEach(cal => {
-          if (cal.isPrimary) return;
-          if (!isAccountVisibleInView(cal.accountEmail, 'agenda')) return;
-          const subEvs = (currentEventsByCalendar && currentEventsByCalendar[cal.id] && currentEventsByCalendar[cal.id][dateKey]) || [];
-          subEvs.forEach(ev => {
-            if (!isAccountVisibleInView(ev.accountEmail || cal.accountEmail, 'agenda')) return;
+      if (agendaFilterMode !== 'task_only') {
+        const includeGrapeInPool = (agendaFilterMode === 'all');
+        const calEntries = getDeduplicatedCalendarEntriesForDate(dateKey, 'agenda', { includeGrape: includeGrapeInPool });
+        calEntries.forEach(({ ev, calObj, isDirect, isGrape }) => {
+          if (isGrape) {
             dayEntries.push({
-              kind: 'cal-sub',
-              groupKey: 'cal:' + cal.id,
-              groupTitle: `📅 ${cal.displayName || cal.name}`,
+              kind: 'app-task',
+              groupKey: 'app_tasks',
+              groupTitle: '✓ アプリ登録のタスク・予定',
               dateKey: dateKey,
               dateLabel: dateLabel,
               isAllDay: ev.isAllDay,
               sortTime: ev.startTime || '99:99',
               title: ev.title || '(無題)',
-              sourceLabel: `📅 ${cal.displayName || cal.name}`,
+              sourceLabel: '＠ 予定（アプリ登録）',
               timeLabel: ev.time || '終日',
               description: ev.description || '',
               editType: 'cal',
               editObj: ev
             });
-          });
+          } else if (isDirect) {
+            dayEntries.push({
+              kind: 'cal-direct',
+              groupKey: 'primary_direct',
+              groupTitle: '📅 マイカレンダー（直接記入）',
+              dateKey: dateKey,
+              dateLabel: dateLabel,
+              isAllDay: ev.isAllDay,
+              sortTime: ev.startTime || '99:99',
+              title: ev.title || '(無題)',
+              sourceLabel: '📅 マイカレンダー（直接記入）',
+              timeLabel: ev.time || '終日',
+              description: ev.description || '',
+              editType: 'cal',
+              editObj: ev
+            });
+          } else {
+            const calName = (calObj && (calObj.displayName || calObj.name)) || '連携カレンダー';
+            const calKey = (calObj && calObj.id) || ev.calendarId || 'sub';
+            dayEntries.push({
+              kind: 'cal-sub',
+              groupKey: 'cal:' + calKey,
+              groupTitle: `📅 ${calName}`,
+              dateKey: dateKey,
+              dateLabel: dateLabel,
+              isAllDay: ev.isAllDay,
+              sortTime: ev.startTime || '99:99',
+              title: ev.title || '(無題)',
+              sourceLabel: `📅 ${calName}`,
+              timeLabel: ev.time || '終日',
+              description: ev.description || '',
+              editType: 'cal',
+              editObj: ev
+            });
+          }
         });
       }
 
@@ -4641,6 +4719,9 @@
         appOnlyEvs.forEach(ev => {
           const taskObj = currentTasksMap[ev.id];
           if (taskObj && (taskObj.isCompleted || taskObj.isDeleted)) return;
+          if (!taskObj && isCompletedOrDeletedTaskEvent(ev)) return;
+          // 'all' モードの＠予定は上の重複整理プールで処理済み
+          if (!taskObj && agendaFilterMode === 'all') return;
           if (!taskObj && !isAccountVisibleInView(ev.accountEmail, 'agenda')) return;
 
           const timeDisp = taskObj ? (formatTaskTimeDisplay(taskObj) || '終日') : (ev.time || '終日');
@@ -4664,7 +4745,7 @@
 
       return dayEntries;
     }
-
+    
     function renderFullAgendaPane() {
       const bodyEl = document.getElementById('fullAgendaBody');
       if (!bodyEl) return;
@@ -4921,42 +5002,13 @@
           chips.push({ type: 'holiday', text: holidayName, style: '' });
         }
 
-        const directEvs = (currentDirectCalEventsMap && currentDirectCalEventsMap[dateKey]) || [];
-        directEvs.forEach(ev => {
-          if (!isAccountVisibleInView(ev.accountEmail, 'monthCal')) return;
+        const calEntries = getDeduplicatedCalendarEntriesForDate(dateKey, 'monthCal', { includeGrape: true });
+        calEntries.forEach(({ ev }) => {
           chips.push({
             type: 'cal',
             text: ev.title || '(無題)',
             style: getGoogleEventChipStyle(ev.colorId)
           });
-        });
-
-        (currentCalendarsList || []).forEach(cal => {
-          if (cal.isPrimary) return;
-          if (!isAccountVisibleInView(cal.accountEmail, 'monthCal')) return;
-          const subEvs = (currentEventsByCalendar && currentEventsByCalendar[cal.id] && currentEventsByCalendar[cal.id][dateKey]) || [];
-          subEvs.forEach(ev => {
-            if (!isAccountVisibleInView(ev.accountEmail || cal.accountEmail, 'monthCal')) return;
-            chips.push({
-              type: 'cal',
-              text: ev.title || '(無題)',
-              style: getGoogleEventChipStyle(ev.colorId)
-            });
-          });
-        });
-
-        const primaryAll = (currentCalEventsMap && currentCalEventsMap[dateKey]) || [];
-        const directIdSet = new Set(directEvs.map(e => e.id));
-        primaryAll.forEach(ev => {
-          if (directIdSet.has(ev.id)) return;
-          if (String(ev.colorId || '') === COLOR_GRAPE) {
-            if (!isAccountVisibleInView(ev.accountEmail, 'monthCal')) return;
-            chips.push({
-              type: 'cal',
-              text: ev.title || '(無題)',
-              style: getGoogleEventChipStyle(ev.colorId)
-            });
-          }
         });
 
         const dayTasks = activeTasksByDate[dateKey] || [];
@@ -7155,11 +7207,18 @@
       return null;
     }
 
-    function buildColoredNoteHtml(segments) {
-      if (!segments || segments.length === 0) return '';
-      return segments.map(seg =>
-        `<span style="color: ${seg.color};">${escapeHtml(seg.text)}</span>`
-      ).join('<span class="note-sep"> , </span>');
+    function stripDeletedPrefix(title) {
+      const str = String(title || '').trim();
+      return str.startsWith(DELETED_PREFIX) ? str.slice(DELETED_PREFIX.length).trim() : str;
+    }
+
+    function isCompletedOrDeletedTaskEvent(ev) {
+      if (!ev) return false;
+      const color = String(ev.colorId || '');
+      const title = String(ev.title || ev.summary || '');
+      if (color === COLOR_GRAPHITE) return true;
+      if (color === COLOR_FLAMINGO && title.startsWith(DELETED_PREFIX)) return true;
+      return false;
     }
 
     function buildEventDupKey(title, startTime, endTime) {
@@ -7168,66 +7227,139 @@
       return `${cleanTitle}|${startTime || ''}|${endTime || ''}`;
     }
 
-    function getDividerCalChipEntries(dateKey) {
-      if (!dateKey) return [];
+    function getAccountDedupRank(accountEmail) {
+      const mainAcct = getMainAccountObj();
+      const mainLower = String((mainAcct && mainAcct.email) || '').trim().toLowerCase();
+      const emailLower = String(accountEmail || '').trim().toLowerCase() || mainLower;
+      const pref = String(dedupPriorityAccountEmail || '').trim().toLowerCase();
 
-      const activeTaskIds = new Set();
-      const activeTaskKeys = new Set();
+      if (pref && emailLower === pref) return 0;
+      if (mainLower && emailLower === mainLower) return 1;
+      const idx = (multiAccountsList || []).findIndex(a => String(a.email || '').trim().toLowerCase() === emailLower);
+      return idx >= 0 ? (2 + idx) : 99;
+    }
+
+    function getDeduplicatedCalendarEntriesForDate(dateKey, viewKey = 'divider', options = {}) {
+      if (!dateKey) return [];
+      const includeGrape = Boolean(options && options.includeGrape);
+
+      // 未完了・完了済み・削除済みタスクをすべて除外対象として収集
+      const allTaskIds = new Set();
+      const allTaskKeys = new Set();
       (latestTasksList || []).forEach(t => {
-        if (!t || t.isCompleted || t.isDeleted) return;
-        if (t.id) activeTaskIds.add(t.id);
+        if (!t) return;
+        if (t.id) allTaskIds.add(t.id);
         if (t.dateInput === dateKey) {
-          const key = buildEventDupKey(t.title, t.time || '', t.endTime || '');
-          if (key) activeTaskKeys.add(key);
+          const cleanT = stripDeletedPrefix(t.title);
+          const key = buildEventDupKey(cleanT, t.time || '', t.endTime || '');
+          if (key) allTaskKeys.add(key);
         }
       });
 
-      const entries = [];
+      const candidates = [];
+      let seq = 0;
+
+      const primaryCal = (currentCalendarsList || []).find(c => c.isMainPrimary || c.key === 'primary') || null;
+      const directEvs = (currentDirectCalEventsMap && currentDirectCalEventsMap[dateKey]) || [];
+      directEvs.forEach(ev => {
+        if (!ev || !isAccountVisibleInView(ev.accountEmail, viewKey)) return;
+        candidates.push({
+          ev,
+          calObj: primaryCal,
+          accountEmail: ev.accountEmail || (primaryCal && primaryCal.accountEmail) || '',
+          isDirect: true,
+          isGrape: false,
+          origIdx: seq++
+        });
+      });
+
+      (currentCalendarsList || []).forEach(cal => {
+        if (cal.isPrimary) return;
+        if (!isAccountVisibleInView(cal.accountEmail, viewKey)) return;
+        const subEvs = (currentEventsByCalendar && currentEventsByCalendar[cal.id] && currentEventsByCalendar[cal.id][dateKey]) || [];
+        subEvs.forEach(ev => {
+          const effEmail = (ev && ev.accountEmail) || cal.accountEmail || '';
+          if (!ev || !isAccountVisibleInView(effEmail, viewKey)) return;
+          candidates.push({
+            ev,
+            calObj: cal,
+            accountEmail: effEmail,
+            isDirect: false,
+            isGrape: false,
+            origIdx: seq++
+          });
+        });
+      });
+
+      if (includeGrape) {
+        const directIdSet = new Set(directEvs.map(e => e.id));
+        const primaryAll = (currentCalEventsMap && currentCalEventsMap[dateKey]) || [];
+        primaryAll.forEach(ev => {
+          if (!ev || directIdSet.has(ev.id)) return;
+          if (String(ev.colorId || '') !== COLOR_GRAPE) return;
+          if (!isAccountVisibleInView(ev.accountEmail, viewKey)) return;
+          candidates.push({
+            ev,
+            calObj: primaryCal,
+            accountEmail: ev.accountEmail || (primaryCal && primaryCal.accountEmail) || '',
+            isDirect: false,
+            isGrape: true,
+            origIdx: seq++
+          });
+        });
+      }
+
+      // 優先アカウント → 直接記入 → 書き込み可の順で並べ替えて先に採用された1件を残す
+      candidates.sort((a, b) => {
+        const ra = getAccountDedupRank(a.accountEmail);
+        const rb = getAccountDedupRank(b.accountEmail);
+        if (ra !== rb) return ra - rb;
+        if (a.isDirect !== b.isDirect) return a.isDirect ? -1 : 1;
+        const wa = (a.calObj && a.calObj.canWrite) ? 0 : 1;
+        const wb = (b.calObj && b.calObj.canWrite) ? 0 : 1;
+        if (wa !== wb) return wa - wb;
+        return a.origIdx - b.origIdx;
+      });
+
+      const kept = [];
       const seenIds = new Set();
       const seenKeys = new Set();
 
-      const tryPush = (ev, calObj) => {
-        if (!ev) return;
-        // 未完了タスクと同一ID、または同日・同タイトル・同時間の予定を除外
-        if (ev.id && activeTaskIds.has(ev.id)) return;
+      candidates.forEach(item => {
+        const ev = item.ev;
+        // 7日超過でlatestTasksListから外れた完了済み・削除済み予定も除外
+        if (isCompletedOrDeletedTaskEvent(ev)) return;
+
+        // 未完了・完了済み・削除済みタスクと同一ID／同日・同タイトル・同時間の予定を除外
+        if (ev.id && allTaskIds.has(ev.id)) return;
         const startT = ev.isAllDay ? '' : (ev.startTime || '');
         const endT = ev.isAllDay ? '' : (ev.endTime || '');
-        const dupKey = buildEventDupKey(ev.title, startT, endT);
-        if (dupKey && activeTaskKeys.has(dupKey)) return;
+        const cleanTitle = stripDeletedPrefix(ev.title);
+        const dupKey = buildEventDupKey(cleanTitle, startT, endT);
+        if (dupKey && allTaskKeys.has(dupKey)) return;
 
-        // 共有カレンダー同士で全く同じ通常予定が重複するのも防止
+        // 通常予定同士の重複除外
         if (ev.id && seenIds.has(ev.id)) return;
         if (dupKey && seenKeys.has(dupKey)) return;
 
         if (ev.id) seenIds.add(ev.id);
         if (dupKey) seenKeys.add(dupKey);
-        entries.push({ ev, calObj });
-      };
-
-      const primaryCal = (currentCalendarsList || []).find(c => c.isMainPrimary || c.key === 'primary') || null;
-      const directEvs = (currentDirectCalEventsMap && currentDirectCalEventsMap[dateKey]) || [];
-      directEvs.forEach(ev => {
-        if (!isAccountVisibleInView(ev.accountEmail, 'divider')) return;
-        tryPush(ev, primaryCal);
+        kept.push(item);
       });
 
-      (currentCalendarsList || []).forEach(cal => {
-        if (cal.isPrimary) return;
-        if (!isAccountVisibleInView(cal.accountEmail, 'divider')) return;
-        const subEvs = (currentEventsByCalendar && currentEventsByCalendar[cal.id] && currentEventsByCalendar[cal.id][dateKey]) || [];
-        subEvs.forEach(ev => {
-          if (!isAccountVisibleInView(ev.accountEmail || cal.accountEmail, 'divider')) return;
-          tryPush(ev, cal);
-        });
-      });
+      // 表示順は元の並び（直接 → 連携 → ＠予定）を維持
+      kept.sort((a, b) => a.origIdx - b.origIdx);
+      return kept;
+    }
 
-      return entries;
+    function getDividerCalChipEntries(dateKey) {
+      return getDeduplicatedCalendarEntriesForDate(dateKey, 'divider', { includeGrape: false });
     }
 
     function getExternalCalendarEventCount(dateKey, viewKey = 'divider') {
       if (!dateKey) return 0;
-      if (viewKey === 'divider') {
-        return getDividerCalChipEntries(dateKey).length;
+      if (viewKey === 'divider' || viewKey === 'miniCal') {
+        return getDeduplicatedCalendarEntriesForDate(dateKey, viewKey, { includeGrape: false }).length;
       }
 
       const directList = (currentDirectCalEventsMap && currentDirectCalEventsMap[dateKey]) || [];
@@ -7297,7 +7429,6 @@
       if (chips.length === 0) return '';
       return `<div class="divider-cal-preview-row">${chips.join('')}</div>`;
     }
-
     function renderWeekCalendar() {
       const topScroll = document.getElementById('weekScroll');
       const inputScroll = document.getElementById('inputWeekScroll');
