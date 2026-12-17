@@ -53,6 +53,66 @@
       -webkit-tap-highlight-color: transparent;
     }
 
+    /* 同期中・オフライン・再ログイン通知ピル（操作を邪魔しない非モーダル表示） */
+    .sync-status-pill {
+      position: fixed;
+      top: calc(10px + env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      display: none;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border-input);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: bold;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+      z-index: 2400;
+      max-width: calc(100vw - 24px);
+      white-space: nowrap;
+    }
+    .sync-status-pill.open {
+      display: inline-flex;
+    }
+    .sync-status-pill.syncing {
+      color: var(--accent);
+      border-color: var(--accent-tint-border);
+      pointer-events: none;
+    }
+    .sync-status-pill.offline {
+      color: #ffa726;
+      border-color: rgba(255, 167, 38, 0.45);
+    }
+    .sync-status-pill.reauth {
+      color: #ff6b6b;
+      border-color: rgba(255, 107, 107, 0.45);
+    }
+    .sync-pill-action-btn {
+      background: var(--accent-btn-bg);
+      color: var(--accent-btn-text);
+      border: none;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .sync-pill-close-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 12px;
+      cursor: pointer;
+      padding: 0 2px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
     /* 引っ張って更新（Pull-to-Refresh）インジケーター */
     .ptr-indicator {
       position: fixed;
@@ -1972,6 +2032,13 @@
     </div>
   </div>
 
+  <!-- 同期中・オフライン・再ログイン通知ピル（非モーダル） -->
+  <div id="syncStatusPill" class="sync-status-pill" role="status" aria-live="polite">
+    <span id="syncStatusText"></span>
+    <button type="button" id="syncPillActionBtn" class="sync-pill-action-btn" style="display:none;" onclick="handleSyncPillAction()">再ログイン</button>
+    <button type="button" id="syncPillCloseBtn" class="sync-pill-close-btn" style="display:none;" title="閉じる" onclick="hideSyncStatusPill()">✕</button>
+  </div>
+
   <!-- 引っ張って更新インジケーター -->
   <div id="ptrIndicator" class="ptr-indicator">↓ 引っ張って更新</div>
 
@@ -2101,7 +2168,7 @@
       <h3 class="modal-title" style="margin-bottom: 16px;">予定・タスクの詳細追加</h3>
 
       <div class="form-group">
-        <label for="createCalendarSelect">登録先カレンダー（同時ログイン中の全アカウント対応）</label>
+        <label for="createCalendarSelect">登録先カレンダー（書き込み可・同時ログイン全アカウント）</label>
         <select id="createCalendarSelect" onchange="handleCreateCalendarChange()"></select>
       </div>
 
@@ -2400,6 +2467,7 @@
     const STORAGE_KEY_TOKEN_EXP         = 'task_pwa_oauth_exp';
     const STORAGE_KEY_USER_EMAIL        = 'task_pwa_user_email';
     const STORAGE_KEY_MULTI_ACCOUNTS    = 'task_pwa_multi_accounts';
+    const STORAGE_KEY_DATA_CACHE        = 'task_pwa_data_cache_v1';
     const STORAGE_KEY_NATIVE_MODE       = 'task_pwa_native_auth_mode';
     const STORAGE_KEY_FORCE_SELECT_ACCT = 'task_pwa_force_select_account';
     const STORAGE_KEY_COLOR_RULES       = 'task_pwa_cal_color_rules';
@@ -2751,6 +2819,9 @@
     let agendaFilterMode = localStorage.getItem(STORAGE_KEY_AGENDA_FILTER) || 'all';
     let weekDatesList = [];
     let lastSyncTime = 0;
+    let hasLoadedData = false;
+    let isDataSyncing = false;
+    let inFlightReloadPromise = null;
 
     const _initNow = new Date();
     let monthCalYear = _initNow.getFullYear();
@@ -2778,6 +2849,124 @@
     let tokenClient = null;
     let googleAccessToken = '';
     let skipHolidaysOnPostpone = localStorage.getItem('skipHolidaysOnPostpone') !== 'false';
+
+    // =========================================================================
+    // 非モーダル通知ピル制御（同期中・オフライン・再ログイン案内）
+    // =========================================================================
+    let currentSyncPillAction = '';
+
+    function showSyncStatusPill(mode, text, actionLabel = '', actionType = '', closable = false) {
+      const pill = document.getElementById('syncStatusPill');
+      const textEl = document.getElementById('syncStatusText');
+      const actionBtn = document.getElementById('syncPillActionBtn');
+      const closeBtn = document.getElementById('syncPillCloseBtn');
+      if (!pill || !textEl || !actionBtn || !closeBtn) return;
+
+      pill.className = `sync-status-pill open ${mode || ''}`.trim();
+      textEl.textContent = text || '';
+      currentSyncPillAction = actionType || '';
+
+      if (actionLabel && actionType) {
+        actionBtn.textContent = actionLabel;
+        actionBtn.style.display = 'inline-block';
+      } else {
+        actionBtn.style.display = 'none';
+      }
+      closeBtn.style.display = closable ? 'inline-block' : 'none';
+    }
+
+    function hideSyncStatusPill() {
+      const pill = document.getElementById('syncStatusPill');
+      if (pill) {
+        pill.className = 'sync-status-pill';
+      }
+      currentSyncPillAction = '';
+    }
+
+    function handleSyncPillAction() {
+      if (currentSyncPillAction === 'login') {
+        startGoogleLogin(false, false);
+      } else if (currentSyncPillAction === 'retry') {
+        reloadTasks(false);
+      }
+    }
+
+    // =========================================================================
+    // オフライン表示用ローカルキャッシュ保存・復元・削除
+    // =========================================================================
+    function formatCacheTimeLabel(ts) {
+      if (!ts) return '';
+      try {
+        const d = new Date(ts);
+        return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function saveCachedAppData(data) {
+      try {
+        const mainAcct = getMainAccountObj();
+        const ownerEmail = ((mainAcct && mainAcct.email) || localStorage.getItem(STORAGE_KEY_USER_EMAIL) || '').toLowerCase();
+        const payload = {
+          savedAt: Date.now(),
+          ownerEmail: ownerEmail,
+          tasks: data.tasks || [],
+          holidays: data.holidays || {},
+          calendars: data.calendars || [],
+          calendarEvents: data.calendarEvents || {},
+          directCalendarEvents: data.directCalendarEvents || {},
+          eventsByCalendar: data.eventsByCalendar || {}
+        };
+        localStorage.setItem(STORAGE_KEY_DATA_CACHE, JSON.stringify(payload));
+      } catch (e) {}
+    }
+
+    function loadAndApplyCachedAppData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_DATA_CACHE);
+        if (!raw) return false;
+        const cached = JSON.parse(raw);
+        if (!cached || !Array.isArray(cached.tasks)) return false;
+
+        const mainAcct = getMainAccountObj();
+        const currentOwner = ((mainAcct && mainAcct.email) || localStorage.getItem(STORAGE_KEY_USER_EMAIL) || '').toLowerCase();
+        if (currentOwner && cached.ownerEmail && cached.ownerEmail !== currentOwner) {
+          return false;
+        }
+
+        hasLoadedData = true;
+        applyApiResponseData({
+          tasks: cached.tasks || [],
+          holidays: cached.holidays || {},
+          calendars: cached.calendars || [],
+          calendarEvents: cached.calendarEvents || {},
+          directCalendarEvents: cached.directCalendarEvents || {},
+          eventsByCalendar: cached.eventsByCalendar || {}
+        }, false);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function clearCachedAppData() {
+      try {
+        localStorage.removeItem(STORAGE_KEY_DATA_CACHE);
+      } catch (e) {}
+    }
+
+    function makeAuthError(msg) {
+      const err = new Error(msg || '再ログインが必要です');
+      err.isAuthError = true;
+      return err;
+    }
+
+    function makeOfflineError(msg) {
+      const err = new Error(msg || 'オフラインのため通信できませんでした');
+      err.isOffline = true;
+      return err;
+    }
 
     // =========================================================================
     // 複数Googleアカウント同時ログイン管理＆アカウント別表示切替
@@ -2923,21 +3112,27 @@
         const token = params.get('native_token');
         const email = params.get('native_email') || '';
         const failed = params.get('native_refresh_failed');
+        const forceSelect = localStorage.getItem(STORAGE_KEY_FORCE_SELECT_ACCT) === 'true';
 
         let handled = false;
-        if (token) {
+        let acceptedToken = false;
+
+        if (token && !forceSelect) {
           const targetEmail = email || (getMainAccountObj() && getMainAccountObj().email) || localStorage.getItem(STORAGE_KEY_USER_EMAIL) || '';
           if (targetEmail) {
             const isMain = !getMainAccountObj() || (getMainAccountObj().email.toLowerCase() === targetEmail.toLowerCase());
-            upsertAccountSession(targetEmail, token, 3400, isMain);
+            upsertAccountSession(targetEmail, token, 3000, isMain);
           } else {
             googleAccessToken = token;
             localStorage.setItem(STORAGE_KEY_ACCESS_TOKEN, token);
-            localStorage.setItem(STORAGE_KEY_TOKEN_EXP, String(Date.now() + 3400 * 1000));
+            localStorage.setItem(STORAGE_KEY_TOKEN_EXP, String(Date.now() + 3000 * 1000));
           }
           localStorage.setItem(STORAGE_KEY_NATIVE_MODE, 'true');
-          localStorage.removeItem(STORAGE_KEY_FORCE_SELECT_ACCT);
           sessionStorage.removeItem('native_refresh_attempted');
+          handled = true;
+          acceptedToken = true;
+        } else if (token && forceSelect) {
+          // 全ログアウト後はネイティブキャッシュトークンを無視して勝手に再ログインさせない
           handled = true;
         } else if (failed) {
           sessionStorage.setItem('native_refresh_attempted', '1');
@@ -2952,7 +3147,7 @@
           const rest = params.toString();
           const cleanUrl = window.location.pathname + window.location.search + (rest ? '#' + rest : '');
           window.history.replaceState(null, '', cleanUrl);
-          return Boolean(token);
+          return acceptedToken;
         }
       } catch (e) {}
       return false;
@@ -2970,6 +3165,7 @@
 
     function requestNativeTokenRefresh(targetEmail = '', oldToken = '') {
       if (!isTwaEnvironment()) return false;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
       if (localStorage.getItem(STORAGE_KEY_FORCE_SELECT_ACCT) === 'true') return false;
       if (sessionStorage.getItem('native_refresh_attempted') === '1') return false;
 
@@ -2999,21 +3195,10 @@
     }
 
     // =========================================================================
-    // Google Identity Services (OAuth 2.0) 認証管理（複数アカウント同時ログイン対応）
+    // Google Identity Services (OAuth 2.0) 認証管理
+    // ※ポップアップブロック防止のため、自動ログイン／自動更新で requestAccessToken は呼ばない
     // =========================================================================
-    let pendingTokenResolvers = [];
-    let isRefreshingTokenSilently = false;
-    let silentRefreshTimer = null;
-
-    function clearPendingTokenRequests(errMsg) {
-      isRefreshingTokenSilently = false;
-      if (silentRefreshTimer) {
-        clearTimeout(silentRefreshTimer);
-        silentRefreshTimer = null;
-      }
-      const waiters = pendingTokenResolvers.splice(0);
-      waiters.forEach(w => w.reject(new Error(errMsg)));
-    }
+    let isAddingSecondaryAccount = false;
 
     function initGoogleAuth() {
       if (!window.google || !google.accounts || !google.accounts.oauth2) {
@@ -3025,19 +3210,14 @@
         client_id: GOOGLE_CLIENT_ID,
         scope: CALENDAR_SCOPES,
         callback: async (tokenResponse) => {
-          const wasSilent = isRefreshingTokenSilently;
           const addingSecondary = isAddingSecondaryAccount;
-          isRefreshingTokenSilently = false;
           isAddingSecondaryAccount = false;
-          if (silentRefreshTimer) {
-            clearTimeout(silentRefreshTimer);
-            silentRefreshTimer = null;
-          }
 
           if (tokenResponse.error) {
-            clearPendingTokenRequests('Google認証の更新が必要です: ' + tokenResponse.error);
-            if (!addingSecondary && !getMainAccountObj()) {
+            if (!addingSecondary && !hasLoadedData) {
               showLoginOverlay();
+            } else if (!addingSecondary) {
+              showSyncStatusPill('reauth', '再ログインが必要です', '再ログイン', 'login', true);
             }
             return;
           }
@@ -3052,31 +3232,18 @@
           const makePrimary = !addingSecondary;
 
           upsertAccountSession(resolvedEmail, newToken, expiresIn, makePrimary);
-
-          const waiters = pendingTokenResolvers.splice(0);
-          waiters.forEach(w => w.resolve(newToken));
-
           hideLoginOverlay();
+          hideSyncStatusPill();
           renderConnectedAccountsList();
 
-          if (!wasSilent) {
-            if (makePrimary) {
-              await pullSettingsFromGoogleAccount();
-              setAppPaneIndex(getDefaultPaneIndex(), false);
-            }
-            await reloadTasks(false);
+          if (makePrimary) {
+            await pullSettingsFromGoogleAccount();
+            setAppPaneIndex(getDefaultPaneIndex(), false);
           }
+          await reloadTasks(false);
         },
-        error_callback: (err) => {
-          const wasSilent = isRefreshingTokenSilently;
-          const addingSecondary = isAddingSecondaryAccount;
-          isRefreshingTokenSilently = false;
+        error_callback: () => {
           isAddingSecondaryAccount = false;
-          const reason = (err && (err.type || err.message)) || 'cancelled';
-          clearPendingTokenRequests('Google認証が中断されました: ' + reason);
-          if (wasSilent && !addingSecondary && !getMainAccountObj()) {
-            showLoginOverlay();
-          }
         }
       });
     }
@@ -3132,7 +3299,6 @@
         alert('Google認証を読み込み中です。1〜2秒後にもう一度タップしてください。');
         return;
       }
-      isRefreshingTokenSilently = false;
       isAddingSecondaryAccount = Boolean(asSecondary);
 
       if (asSecondary) {
@@ -3154,64 +3320,53 @@
       startGoogleLogin(true, true);
     }
 
-    function ensureValidTokenForAccount(targetEmail = '', allowSilent = true) {
-      return new Promise((resolve, reject) => {
-        const acct = getAccountObjByEmail(targetEmail);
-        const now = Date.now();
+    function ensureValidTokenForAccount(targetEmail = '', allowNativeRefresh = true) {
+      const acct = getAccountObjByEmail(targetEmail);
+      const now = Date.now();
 
-        if (acct && acct.accessToken && now < Number(acct.expiresAt || 0) - 60000) {
-          resolve(acct.accessToken);
-          return;
-        }
+      if (acct && acct.accessToken && now < Number(acct.expiresAt || 0) - 60000) {
+        return Promise.resolve(acct.accessToken);
+      }
 
-        const mainAcct = getMainAccountObj();
-        const isMainTarget = !acct || (mainAcct && acct.email.toLowerCase() === mainAcct.email.toLowerCase());
-        const hintEmail = (acct && acct.email) || (mainAcct && mainAcct.email) || localStorage.getItem(STORAGE_KEY_USER_EMAIL) || '';
-        const oldTok = (acct && acct.accessToken) || '';
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return Promise.reject(makeOfflineError('オフラインのためキャッシュを表示しています'));
+      }
 
-        if (acct) {
-          acct.accessToken = '';
-          saveMultiAccountsList();
-        }
+      const mainAcct = getMainAccountObj();
+      const isMainTarget = !acct || (mainAcct && acct.email.toLowerCase() === mainAcct.email.toLowerCase());
+      const hintEmail = (acct && acct.email) || (mainAcct && mainAcct.email) || localStorage.getItem(STORAGE_KEY_USER_EMAIL) || '';
+      const oldTok = (acct && acct.accessToken) || '';
 
-        if (isMainTarget && allowSilent && requestNativeTokenRefresh(hintEmail, oldTok)) {
-          reject(new Error('トークンを自動更新しています...'));
-          return;
-        }
+      if (acct) {
+        acct.accessToken = '';
+        saveMultiAccountsList();
+      }
 
-        const forceSelect = localStorage.getItem(STORAGE_KEY_FORCE_SELECT_ACCT) === 'true';
-        if (allowSilent && !forceSelect && tokenClient && hintEmail) {
-          isAddingSecondaryAccount = !isMainTarget;
-          pendingTokenResolvers.push({ resolve, reject });
-          if (!isRefreshingTokenSilently) {
-            isRefreshingTokenSilently = true;
-            if (silentRefreshTimer) clearTimeout(silentRefreshTimer);
-            silentRefreshTimer = setTimeout(() => {
-              clearPendingTokenRequests('認証の自動更新がタイムアウトしました。');
-              if (isMainTarget) showLoginOverlay();
-            }, 6000);
-            try {
-              tokenClient.requestAccessToken({ prompt: '', login_hint: hintEmail });
-            } catch (e) {
-              clearPendingTokenRequests('セッションの有効期限が切れました。');
-              if (isMainTarget) showLoginOverlay();
-            }
-          }
-          return;
-        }
+      // メインアカウントのみTWAネイティブ更新を1回だけ試行（ポップアップは出さない）
+      if (isMainTarget && allowNativeRefresh && requestNativeTokenRefresh(hintEmail, oldTok)) {
+        return Promise.reject(makeAuthError('トークンを自動更新しています...'));
+      }
 
-        if (isMainTarget) {
+      // ポップアップブロック防止のため、ここでは requestAccessToken() を呼ばず非モーダル通知で案内
+      if (isMainTarget) {
+        if (hasLoadedData) {
+          showSyncStatusPill('reauth', '再ログインが必要です', '再ログイン', 'login', true);
+        } else {
           showLoginOverlay();
         }
-        reject(new Error(`${hintEmail || 'Googleアカウント'} の認証期限が切れました。再ログインしてください。`));
-      });
+      }
+      return Promise.reject(makeAuthError(`${hintEmail || 'Googleアカウント'} の認証期限が切れました。再ログインしてください。`));
     }
 
-    function ensureValidToken(allowSilent = true) {
-      return ensureValidTokenForAccount('', allowSilent);
+    function ensureValidToken(allowNativeRefresh = true) {
+      return ensureValidTokenForAccount('', allowNativeRefresh);
     }
 
     async function callGoogleCalendarApiForAccount(accountEmail, path, method = 'GET', bodyObj = null) {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        throw makeOfflineError('オフラインのため同期できませんでした');
+      }
+
       const token = await ensureValidTokenForAccount(accountEmail, true);
       const options = {
         method: method,
@@ -3223,22 +3378,41 @@
       if (bodyObj) {
         options.body = JSON.stringify(bodyObj);
       }
-      const res = await fetch('https://www.googleapis.com/calendar/v3' + path, options);
+
+      let res;
+      try {
+        res = await fetch('https://www.googleapis.com/calendar/v3' + path, options);
+      } catch (netErr) {
+        throw makeOfflineError('通信エラーのためオフライン表示中です');
+      }
+
       if (res.status === 401) {
         const acct = getAccountObjByEmail(accountEmail);
+        const oldTok = acct ? acct.accessToken : token;
+        const mainAcct = getMainAccountObj();
+        const isMainTarget = !acct || (mainAcct && acct.email.toLowerCase() === mainAcct.email.toLowerCase());
+        const hintEmail = (acct && acct.email) || (mainAcct && mainAcct.email) || '';
+
         if (acct) {
           acct.accessToken = '';
           acct.expiresAt = 0;
           saveMultiAccountsList();
         }
-        const newToken = await ensureValidTokenForAccount(accountEmail, true);
-        options.headers['Authorization'] = 'Bearer ' + newToken;
-        const retryRes = await fetch('https://www.googleapis.com/calendar/v3' + path, options);
-        if (retryRes.status === 204) return null;
-        const retryData = await retryRes.json();
-        if (retryRes.ok) return retryData;
-        throw new Error((retryData.error && retryData.error.message) || '認証エラーが発生しました');
+        renderConnectedAccountsList();
+
+        if (isMainTarget) {
+          if (requestNativeTokenRefresh(hintEmail, oldTok)) {
+            throw makeAuthError('トークンを自動更新しています...');
+          }
+          if (hasLoadedData) {
+            showSyncStatusPill('reauth', '再ログインが必要です', '再ログイン', 'login', true);
+          } else {
+            showLoginOverlay();
+          }
+        }
+        throw makeAuthError(`${hintEmail || 'Googleアカウント'} の認証期限が切れました。再ログインしてください。`);
       }
+
       if (res.status === 204) return null;
       const data = await res.json();
       if (!res.ok) {
@@ -3274,7 +3448,10 @@
         const safeEmailJs = escapeJsString(acct.email);
 
         const actionBtn = acct.isPrimary
-          ? `<button type="button" class="btn-danger-outline" onclick="startGoogleLogin(true, false)">切替</button>`
+          ? `<div style="display:flex; gap:5px; flex-shrink:0;">
+               ${!isValid ? `<button type="button" class="quick-shift-btn" style="padding:6px 9px;" onclick="startGoogleLogin(false, false)">再認証</button>` : ''}
+               <button type="button" class="btn-danger-outline" onclick="startGoogleLogin(true, false)">切替</button>
+             </div>`
           : `<div style="display:flex; gap:5px; flex-shrink:0;">
                ${!isValid ? `<button type="button" class="quick-shift-btn" style="padding:6px 9px;" onclick="reauthSecondaryAccount('${safeEmailJs}')">再認証</button>` : ''}
                <button type="button" class="btn-danger-outline" onclick="removeSecondaryGoogleAccount('${safeEmailJs}')">解除</button>
@@ -3313,8 +3490,11 @@
     }
 
     function reauthSecondaryAccount(email) {
-      if (!tokenClient) return;
-      isRefreshingTokenSilently = false;
+      if (!tokenClient) {
+        initGoogleAuth();
+        alert('Google認証を読み込み中です。1〜2秒後にもう一度タップしてください。');
+        return;
+      }
       isAddingSecondaryAccount = true;
       tokenClient.requestAccessToken({ prompt: '', login_hint: email });
     }
@@ -3333,21 +3513,50 @@
         } catch (e) {}
       }
 
+      // 該当アカウントのカレンダー・予定をキャッシュからも即時除外
+      const emailLower = email.toLowerCase();
+      currentCalendarsList = (currentCalendarsList || []).filter(c => (c.accountEmail || '').toLowerCase() !== emailLower);
+      Object.keys(currentEventsByCalendar || {}).forEach(k => {
+        if (k.toLowerCase().startsWith(emailLower + '::')) {
+          delete currentEventsByCalendar[k];
+        }
+      });
+      if (hasLoadedData) {
+        saveCachedAppData({
+          tasks: latestTasksList,
+          holidays: currentHolidaysMap,
+          calendars: currentCalendarsList,
+          calendarEvents: currentCalEventsMap,
+          directCalendarEvents: currentDirectCalEventsMap,
+          eventsByCalendar: currentEventsByCalendar
+        });
+      }
+
       renderConnectedAccountsList();
-      await reloadTasks(false);
+      populateCalendarTargetSelect();
+      populateCreateCalendarSelect();
+      renderWeekCalendar();
+      renderMonthCalendar();
+      renderFullAgendaPane();
+      renderTasks(latestTasksList);
     }
 
     function logoutAllGoogleAccounts() {
       if (!confirm('連携中のすべてのGoogleアカウントからログアウトしますか？')) {
         return;
       }
-      clearPendingTokenRequests('ログアウトしました');
       const tokensToRevoke = multiAccountsList.map(a => a.accessToken).filter(Boolean);
       multiAccountsList = [];
       saveMultiAccountsList();
+      clearCachedAppData();
       settingsSyncEventId = '';
+      hasLoadedData = false;
+      isDataSyncing = false;
+      inFlightReloadPromise = null;
       localStorage.removeItem(STORAGE_KEY_NATIVE_MODE);
       localStorage.setItem(STORAGE_KEY_FORCE_SELECT_ACCT, 'true');
+      sessionStorage.removeItem('native_refresh_attempted');
+      hideSyncStatusPill();
 
       if (window.google && google.accounts && google.accounts.oauth2) {
         tokensToRevoke.forEach(tok => {
@@ -3473,11 +3682,14 @@
       renderWeekCalendar();
       renderMonthCalendar();
       renderFullAgendaPane();
-      renderTasks(latestTasksList);
+      if (hasLoadedData) {
+        renderTasks(latestTasksList);
+      }
     }
 
     async function pullSettingsFromGoogleAccount() {
       try {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
         const params = new URLSearchParams({
           q: SETTINGS_SYNC_SUMMARY,
           timeMin: '1999-12-31T00:00:00Z',
@@ -3497,7 +3709,7 @@
     }
 
     function schedulePushSettingsToGoogleAccount() {
-      if (!googleAccessToken) return;
+      if (!googleAccessToken || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
       if (settingsSyncTimer) clearTimeout(settingsSyncTimer);
       settingsSyncTimer = setTimeout(async () => {
         try {
@@ -3629,6 +3841,7 @@
 
     // =========================================================================
     // Google Calendar API v3 全アカウント統合データ取得・同期処理
+    // ※追加アカウントが期限切れ／通信失敗でも前回キャッシュを保持する
     // =========================================================================
     async function fetchEventsPagedForAccount(accountEmail, calendarId, timeMinIso, timeMaxIso) {
       let items = [];
@@ -3654,6 +3867,9 @@
     }
 
     async function fetchAllCalendarDataFromGoogle() {
+      const prevCalendarsList = Array.isArray(currentCalendarsList) ? currentCalendarsList : [];
+      const prevEventsByCalendar = currentEventsByCalendar || {};
+
       const now = new Date();
       const todayStartObj = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       const todayStart = todayStartObj.getTime();
@@ -3886,6 +4102,16 @@
             });
           });
         } catch (secErr) {
+          // 期限切れや通信失敗時は前回のキャッシュ予定をそのまま残す
+          const secEmailLower = secAcct.email.toLowerCase();
+          prevCalendarsList.forEach(prevCal => {
+            if ((prevCal.accountEmail || '').toLowerCase() === secEmailLower) {
+              calendars.push(prevCal);
+              if (prevEventsByCalendar[prevCal.id]) {
+                eventsByCalendar[prevCal.id] = prevEventsByCalendar[prevCal.id];
+              }
+            }
+          });
           renderConnectedAccountsList();
         }
       }
@@ -3901,17 +4127,23 @@
       };
     }
 
-    function applyApiResponseData(data) {
-      currentHolidaysMap = data.holidays;
-      currentCalendarsList = data.calendars;
-      currentCalEventsMap = data.calendarEvents;
-      currentDirectCalEventsMap = data.directCalendarEvents;
-      currentEventsByCalendar = data.eventsByCalendar;
+    function applyApiResponseData(data, persistCache = true) {
+      currentHolidaysMap = data.holidays || {};
+      currentCalendarsList = data.calendars || [];
+      currentCalEventsMap = data.calendarEvents || {};
+      currentDirectCalEventsMap = data.directCalendarEvents || {};
+      currentEventsByCalendar = data.eventsByCalendar || {};
+      hasLoadedData = true;
+
+      if (persistCache) {
+        saveCachedAppData(data);
+      }
+
       renderConnectedAccountsList();
       populateCalendarTargetSelect();
       populateCreateCalendarSelect();
       renderWeekCalendar();
-      renderTasks(data.tasks);
+      renderTasks(data.tasks || []);
       renderMonthCalendar();
       renderFullAgendaPane();
 
@@ -3922,15 +4154,62 @@
     }
 
     async function reloadTasks(isSilent) {
-      try {
-        const data = await fetchAllCalendarDataFromGoogle();
-        applyApiResponseData(data);
-        checkInputHolidayWarning();
-      } catch (err) {
-        if (!isSilent) {
-          handleError(err);
-        }
+      if (inFlightReloadPromise) {
+        return inFlightReloadPromise;
       }
+
+      inFlightReloadPromise = (async () => {
+        isDataSyncing = true;
+        if (!hasLoadedData) {
+          renderTasks(latestTasksList);
+        } else if (!isSilent) {
+          showSyncStatusPill('syncing', '↻ 同期中...', '', '', false);
+        }
+
+        try {
+          if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            throw makeOfflineError('オフラインのためキャッシュを表示しています');
+          }
+          const data = await fetchAllCalendarDataFromGoogle();
+          applyApiResponseData(data, true);
+          checkInputHolidayWarning();
+          hideSyncStatusPill();
+        } catch (err) {
+          if (err && err.isOffline) {
+            if (hasLoadedData) {
+              showSyncStatusPill('offline', 'オフライン表示中（キャッシュ）', '再試行', 'retry', true);
+            } else {
+              const paneActive = document.getElementById('paneActive');
+              if (paneActive) {
+                paneActive.innerHTML = '<p class="status-msg">オフラインのためデータを取得できませんでした。<br>接続回復後に下に引っ張って更新してください。</p>';
+              }
+              showSyncStatusPill('offline', 'オフラインです', '再試行', 'retry', true);
+            }
+          } else if (err && err.isAuthError) {
+            if (hasLoadedData) {
+              showSyncStatusPill('reauth', '再ログインが必要です', '再ログイン', 'login', true);
+            }
+          } else if (!isSilent) {
+            if (hasLoadedData) {
+              showSyncStatusPill('offline', '同期に失敗しました', '再試行', 'retry', true);
+            } else {
+              handleError(err);
+            }
+          }
+        } finally {
+          isDataSyncing = false;
+          inFlightReloadPromise = null;
+          if (!hasLoadedData) {
+            // キャッシュなしのまま通信できなかった場合も「未完了タスクはありません」への誤上書きを防ぐ
+            const paneActive = document.getElementById('paneActive');
+            if (paneActive && paneActive.textContent.includes('読み込み中')) {
+              paneActive.innerHTML = '<p class="status-msg">データを読み込めませんでした。<br>通信状況を確認するか再ログインしてください。</p>';
+            }
+          }
+        }
+      })();
+
+      return inFlightReloadPromise;
     }
     // =========================================================================
     // 引っ張って更新（Pull-to-Refresh）
@@ -4123,7 +4402,9 @@
       if (!sel) return;
       showDividerCalPreview = (sel.value === 'on');
       localStorage.setItem(STORAGE_KEY_DIVIDER_PREVIEW, String(showDividerCalPreview));
-      renderTasks(latestTasksList);
+      if (hasLoadedData) {
+        renderTasks(latestTasksList);
+      }
       schedulePushSettingsToGoogleAccount();
     }
 
@@ -4268,7 +4549,6 @@
         appOnlyEvs.forEach(ev => {
           const taskObj = currentTasksMap[ev.id];
           if (taskObj && (taskObj.isCompleted || taskObj.isDeleted)) return;
-          // ＠予定（カレンダー予定扱い）はメインアカウントのフルタスク一覧予定表示設定に従う
           if (!taskObj && !isAccountVisibleInView(ev.accountEmail, 'agenda')) return;
 
           const timeDisp = taskObj ? (formatTaskTimeDisplay(taskObj) || '終日') : (ev.time || '終日');
@@ -4301,6 +4581,11 @@
       if (sortSel) sortSel.value = agendaSortMode;
       const filterSel = document.getElementById('agendaFilterSelect');
       if (filterSel) filterSel.value = agendaFilterMode;
+
+      if (!hasLoadedData) {
+        bodyEl.innerHTML = '<p class="status-msg">読み込み中...</p>';
+        return;
+      }
 
       const now = new Date();
       const baseDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -4843,9 +5128,7 @@
       const val = input.value.trim();
       if (!val) return;
 
-      input.value = '';
-      checkInputHolidayWarning();
-      closeInputMiniCal();
+      const originalVal = val;
       input.disabled = true;
       btn.disabled = true;
       if (detailBtn) detailBtn.disabled = true;
@@ -4883,12 +5166,17 @@
           await callGoogleCalendarApi('/calendars/primary/events', 'POST', body);
         }
 
+        input.value = '';
+        checkInputHolidayWarning();
+        closeInputMiniCal();
+
         const data = await fetchAllCalendarDataFromGoogle();
-        applyApiResponseData(data);
+        applyApiResponseData(data, true);
         if (getCurrentPageKey() === 'main' && currentTab !== 'active') {
           switchTab('active');
         }
       } catch (err) {
+        input.value = originalVal;
         handleError(err);
       } finally {
         input.disabled = false;
@@ -4899,33 +5187,35 @@
     }
 
     // =========================================================================
-    // 詳細追加モーダル（登録先カレンダー選択：複数アカウントの全カレンダー対応）
+    // 詳細追加モーダル（登録先カレンダー選択：書き込み可のみ表示・閲覧のみ非表示）
     // =========================================================================
     function populateCreateCalendarSelect() {
       const sel = document.getElementById('createCalendarSelect');
       if (!sel) return;
 
       const prevVal = sel.value;
-      const allCals = currentCalendarsList || [];
+      const writableCals = (currentCalendarsList || []).filter(c =>
+        Boolean(c && (c.isMainPrimary || c.key === 'primary' || c.canWrite))
+      );
 
-      if (allCals.length === 0) {
+      if (writableCals.length === 0) {
         sel.innerHTML = `<option value="primary">マイカレンダー</option>`;
+        sel.value = 'primary';
         return;
       }
 
-      sel.innerHTML = allCals.map(c => {
+      sel.innerHTML = writableCals.map(c => {
         const label = c.displayName || c.name;
         if (c.isMainPrimary || c.key === 'primary') {
           return `<option value="primary">${escapeHtml(label)}</option>`;
         }
-        const suffix = c.canWrite ? '' : '（閲覧のみ）';
-        return `<option value="${escapeHtml(c.key)}">📅 ${escapeHtml(label)}${suffix}</option>`;
+        return `<option value="${escapeHtml(c.key)}">📅 ${escapeHtml(label)}</option>`;
       }).join('');
 
       if (prevVal && [...sel.options].some(o => o.value === prevVal)) {
         sel.value = prevVal;
       } else {
-        sel.value = 'primary';
+        sel.value = writableCals[0].key || 'primary';
       }
     }
 
@@ -4944,7 +5234,7 @@
 
       if (saveBtn) {
         saveBtn.disabled = !canWrite;
-        saveBtn.textContent = canWrite ? '追加する' : '閲覧専用カレンダー';
+        saveBtn.textContent = canWrite ? '追加する' : '追加不可';
       }
 
       if (!isMainPrimary) {
@@ -4952,9 +5242,7 @@
         chk.disabled = true;
         if (box) box.classList.add('disabled');
         if (hint) {
-          hint.innerHTML = canWrite
-            ? '※ 選択したカレンダー（別アカウント含む）へ通常のGoogleカレンダー予定として直接登録されます'
-            : '※ このカレンダーは閲覧専用のため新規予定を追加できません';
+          hint.innerHTML = '※ 選択したカレンダー（別アカウント含む）へ通常のGoogleカレンダー予定として直接登録されます';
         }
       } else {
         chk.disabled = false;
@@ -5006,10 +5294,13 @@
     async function openCreateDetailModal(presetDateYMD) {
       clearInputMiniCalSilently();
 
-      if (googleAccessToken && (!currentCalendarsList || currentCalendarsList.length <= 1)) {
+      const mainAcct = getMainAccountObj();
+      const exp = Number((mainAcct && mainAcct.expiresAt) || localStorage.getItem(STORAGE_KEY_TOKEN_EXP) || '0');
+      const isOnline = (typeof navigator === 'undefined' || navigator.onLine !== false);
+      if (isOnline && googleAccessToken && Date.now() < exp - 60000 && (!currentCalendarsList || currentCalendarsList.length <= 1)) {
         try {
           const data = await fetchAllCalendarDataFromGoogle();
-          applyApiResponseData(data);
+          applyApiResponseData(data, true);
         } catch (e) {}
       }
       populateCreateCalendarSelect();
@@ -5224,7 +5515,7 @@
 
         closeCreateDetailModal();
         const data = await fetchAllCalendarDataFromGoogle();
-        applyApiResponseData(data);
+        applyApiResponseData(data, true);
         if (addToChecklist && getCurrentPageKey() === 'main' && currentTab !== 'active') {
           switchTab('active');
         }
@@ -5268,7 +5559,8 @@
     }
 
     async function toggleTask(id, el) {
-      el.closest('.task-item').style.opacity = '0.35';
+      const itemEl = el ? el.closest('.task-item') : null;
+      if (itemEl) itemEl.style.opacity = '0.35';
       const isComplete = el.checked;
       try {
         const ev = rawPrimaryEventsMap[id] || await callGoogleCalendarApi(`/calendars/primary/events/${encodeURIComponent(id)}`);
@@ -5326,8 +5618,10 @@
 
         await callGoogleCalendarApi(`/calendars/primary/events/${encodeURIComponent(id)}`, 'PATCH', patchBody);
         const data = await fetchAllCalendarDataFromGoogle();
-        applyApiResponseData(data);
+        applyApiResponseData(data, true);
       } catch (err) {
+        if (itemEl) itemEl.style.opacity = '';
+        if (el) el.checked = !isComplete;
         handleError(err);
       }
     }
@@ -5385,7 +5679,8 @@
     }
 
     async function postponeTask(id, el) {
-      el.closest('.task-item').style.opacity = '0.35';
+      const itemEl = el ? el.closest('.task-item') : null;
+      if (itemEl) itemEl.style.opacity = '0.35';
       try {
         const ev = rawPrimaryEventsMap[id] || await callGoogleCalendarApi(`/calendars/primary/events/${encodeURIComponent(id)}`);
         const now = new Date();
@@ -5393,8 +5688,9 @@
         await moveSingleEventToNextDay(ev, todayStart);
 
         const data = await fetchAllCalendarDataFromGoogle();
-        applyApiResponseData(data);
+        applyApiResponseData(data, true);
       } catch (err) {
+        if (itemEl) itemEl.style.opacity = '';
         handleError(err);
       }
     }
@@ -5421,12 +5717,12 @@
         }
 
         const data = await fetchAllCalendarDataFromGoogle();
-        applyApiResponseData(data);
+        applyApiResponseData(data, true);
       } catch (err) {
         handleError(err);
         if (btnEl) {
           btnEl.disabled = false;
-          btnEl.textContent = 'すべて翌日へ移動';
+          btnEl.textContent = `すべて${destLabel}へ移動`;
         }
       }
     }
@@ -5446,7 +5742,7 @@
         const overdueItems = latestTasksList.filter(t => !t.isCompleted && !t.isDeleted && t.isOverdue);
 
         for (const t of overdueItems) {
-          const ev = rawPrimaryEventsMap[t.id];
+          const ev = rawPrimaryEventsMap[t.id] || await callGoogleCalendarApi(`/calendars/primary/events/${encodeURIComponent(t.id)}`);
           if (!ev) continue;
           const isAllDay = Boolean(ev.start && ev.start.date);
           if (isAllDay) {
@@ -5475,7 +5771,7 @@
         }
 
         const data = await fetchAllCalendarDataFromGoogle();
-        applyApiResponseData(data);
+        applyApiResponseData(data, true);
       } catch (err) {
         handleError(err);
         if (btnEl) {
@@ -5486,7 +5782,8 @@
     }
 
     async function deleteTask(id, el) {
-      el.closest('.task-item').style.opacity = '0.35';
+      const itemEl = el ? el.closest('.task-item') : null;
+      if (itemEl) itemEl.style.opacity = '0.35';
       try {
         const ev = rawPrimaryEventsMap[id] || await callGoogleCalendarApi(`/calendars/primary/events/${encodeURIComponent(id)}`);
         const title = ev.summary || '';
@@ -5496,14 +5793,16 @@
           colorId: COLOR_FLAMINGO
         });
         const data = await fetchAllCalendarDataFromGoogle();
-        applyApiResponseData(data);
+        applyApiResponseData(data, true);
       } catch (err) {
+        if (itemEl) itemEl.style.opacity = '';
         handleError(err);
       }
     }
 
     async function restoreTask(id, el) {
-      el.closest('.task-item').style.opacity = '0.35';
+      const itemEl = el ? el.closest('.task-item') : null;
+      if (itemEl) itemEl.style.opacity = '0.35';
       try {
         const ev = rawPrimaryEventsMap[id] || await callGoogleCalendarApi(`/calendars/primary/events/${encodeURIComponent(id)}`);
         let title = ev.summary || '';
@@ -5527,8 +5826,9 @@
         }
         await callGoogleCalendarApi(`/calendars/primary/events/${encodeURIComponent(id)}`, 'PATCH', patchBody);
         const data = await fetchAllCalendarDataFromGoogle();
-        applyApiResponseData(data);
+        applyApiResponseData(data, true);
       } catch (err) {
+        if (itemEl) itemEl.style.opacity = '';
         handleError(err);
       }
     }
@@ -5537,12 +5837,14 @@
       if (!confirm(`「${title}」をGoogleカレンダーから完全に削除しますか？（元に戻せません）`)) {
         return;
       }
-      el.closest('.task-item').style.opacity = '0.35';
+      const itemEl = el ? el.closest('.task-item') : null;
+      if (itemEl) itemEl.style.opacity = '0.35';
       try {
         await callGoogleCalendarApi(`/calendars/primary/events/${encodeURIComponent(id)}`, 'DELETE');
         const data = await fetchAllCalendarDataFromGoogle();
-        applyApiResponseData(data);
+        applyApiResponseData(data, true);
       } catch (err) {
+        if (itemEl) itemEl.style.opacity = '';
         handleError(err);
       }
     }
@@ -5561,7 +5863,7 @@
           await callGoogleCalendarApi(`/calendars/primary/events/${encodeURIComponent(t.id)}`, 'DELETE');
         }
         const data = await fetchAllCalendarDataFromGoogle();
-        applyApiResponseData(data);
+        applyApiResponseData(data, true);
       } catch (err) {
         handleError(err);
         if (btnEl) {
@@ -5667,7 +5969,7 @@
 
         closeEditModal();
         const data = await fetchAllCalendarDataFromGoogle();
-        applyApiResponseData(data);
+        applyApiResponseData(data, true);
       } catch (err) {
         handleError(err);
       } finally {
@@ -5857,7 +6159,8 @@
     });
 
     // =========================================================================
-    // 初期化・UI制御・描画ロジック
+    // 初期化・キャッシュ即時表示・オフライン/オンライン監視
+    // ※ポップアップブロック防止のため、起動時・復帰時の自動 requestAccessToken は行わない
     // =========================================================================
     function getEvEntryTitle(entry) {
       if (!entry) return '';
@@ -5897,25 +6200,6 @@
       localStorage.setItem(STORAGE_KEY_CUSTOM_TASK_ORD, JSON.stringify(customTaskOrderMap));
     }
 
-    function waitForTokenClient(timeoutMs = 2500) {
-      return new Promise((resolve) => {
-        if (tokenClient) {
-          resolve(true);
-          return;
-        }
-        const started = Date.now();
-        const timer = setInterval(() => {
-          if (tokenClient) {
-            clearInterval(timer);
-            resolve(true);
-          } else if (Date.now() - started >= timeoutMs) {
-            clearInterval(timer);
-            resolve(false);
-          }
-        }, 120);
-      });
-    }
-
     let appBooted = false;
     async function bootApp() {
       if (appBooted) return;
@@ -5931,11 +6215,6 @@
         setAppPaneIndex(getDefaultPaneIndex(), false);
         updateSkipToggleUI();
         renderConnectedAccountsList();
-        populateCalendarTargetSelect();
-        populateCreateCalendarSelect();
-        renderWeekCalendar();
-        renderMonthCalendar();
-        renderFullAgendaPane();
         initAppSwipeGesture();
         initPullToRefresh();
         initGoogleAuth();
@@ -5949,33 +6228,15 @@
         }
 
         const forceSelect = localStorage.getItem(STORAGE_KEY_FORCE_SELECT_ACCT) === 'true';
-        const mainAcct = getMainAccountObj();
-        const exp = Number((mainAcct && mainAcct.expiresAt) || localStorage.getItem(STORAGE_KEY_TOKEN_EXP) || '0');
-        const savedEmail = (mainAcct && mainAcct.email) || localStorage.getItem(STORAGE_KEY_USER_EMAIL) || '';
+        const hadCache = !forceSelect && loadAndApplyCachedAppData();
 
-        if (forceSelect || !googleAccessToken || Date.now() >= exp - 60000) {
-          if (!forceSelect && requestNativeTokenRefresh(savedEmail, googleAccessToken)) {
-            return;
-          }
-          if (!forceSelect && savedEmail) {
-            await waitForTokenClient(2500);
-            if (tokenClient) {
-              try {
-                await ensureValidToken(true);
-                await pullSettingsFromGoogleAccount();
-                setAppPaneIndex(getDefaultPaneIndex(), false);
-                await reloadTasks(false);
-                return;
-              } catch (e) {}
-            }
-          }
-          showLoginOverlay();
-          return;
+        if (!hadCache) {
+          populateCalendarTargetSelect();
+          populateCreateCalendarSelect();
+          renderWeekCalendar();
+          renderMonthCalendar();
+          renderFullAgendaPane();
         }
-
-        await pullSettingsFromGoogleAccount();
-        setAppPaneIndex(getDefaultPaneIndex(), false);
-        await reloadTasks(false);
 
         if (params.get('action') === 'add') {
           setTimeout(() => {
@@ -5986,12 +6247,52 @@
             }
           }, 250);
         }
-      } catch (err) {
-        const paneActive = document.getElementById('paneActive');
-        if (paneActive && paneActive.textContent.includes('読み込み中')) {
-          paneActive.innerHTML = '<p class="status-msg">読み込みに失敗しました。下に引っ張って更新するか、再ログインしてください。</p>';
+
+        // オフライン時はキャッシュ表示をそのまま維持して即終了
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          if (hadCache) {
+            showSyncStatusPill('offline', 'オフライン表示中（キャッシュ）', '再試行', 'retry', true);
+          } else if (forceSelect || !getMainAccountObj()) {
+            showLoginOverlay();
+          } else {
+            const paneActive = document.getElementById('paneActive');
+            if (paneActive) {
+              paneActive.innerHTML = '<p class="status-msg">オフラインのためデータを取得できませんでした。<br>接続回復後に下に引っ張って更新してください。</p>';
+            }
+            showSyncStatusPill('offline', 'オフラインです', '再試行', 'retry', true);
+          }
+          return;
         }
-        showLoginOverlay();
+
+        const mainAcct = getMainAccountObj();
+        const exp = Number((mainAcct && mainAcct.expiresAt) || localStorage.getItem(STORAGE_KEY_TOKEN_EXP) || '0');
+        const savedEmail = (mainAcct && mainAcct.email) || localStorage.getItem(STORAGE_KEY_USER_EMAIL) || '';
+
+        if (forceSelect || !googleAccessToken || Date.now() >= exp - 60000) {
+          // 1. TWA環境ならネイティブサイレント更新を1回のみ試行（ポップアップは出さない）
+          if (!forceSelect && requestNativeTokenRefresh(savedEmail, googleAccessToken)) {
+            return;
+          }
+          // 2. Web自動ポップアップは呼ばず、キャッシュがあれば通知ピル・なければログイン画面を表示
+          if (hadCache) {
+            showSyncStatusPill('reauth', '再ログインが必要です', '再ログイン', 'login', true);
+          } else {
+            showLoginOverlay();
+          }
+          return;
+        }
+
+        // キャッシュを即表示した状態で設定同期と最新データ取得を並列実行
+        pullSettingsFromGoogleAccount();
+        await reloadTasks(hadCache);
+      } catch (err) {
+        if (!hasLoadedData) {
+          const paneActive = document.getElementById('paneActive');
+          if (paneActive && paneActive.textContent.includes('読み込み中')) {
+            paneActive.innerHTML = '<p class="status-msg">読み込みに失敗しました。下に引っ張って更新するか、再ログインしてください。</p>';
+          }
+          showLoginOverlay();
+        }
       }
     }
 
@@ -6014,12 +6315,19 @@
         const exp = Number((mainAcct && mainAcct.expiresAt) || localStorage.getItem(STORAGE_KEY_TOKEN_EXP) || '0');
         const savedEmail = (mainAcct && mainAcct.email) || localStorage.getItem(STORAGE_KEY_USER_EMAIL) || '';
 
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          if (hasLoadedData) {
+            showSyncStatusPill('offline', 'オフライン表示中（キャッシュ）', '再試行', 'retry', true);
+          }
+          return;
+        }
+
         if (forceSelect || !googleAccessToken || Date.now() >= exp - 60000) {
           if (!forceSelect && requestNativeTokenRefresh(savedEmail, googleAccessToken)) {
             return;
           }
-          if (!forceSelect && savedEmail && tokenClient) {
-            ensureValidToken(true).then(() => reloadTasks(true)).catch(() => showLoginOverlay());
+          if (hasLoadedData) {
+            showSyncStatusPill('reauth', '再ログインが必要です', '再ログイン', 'login', true);
           } else {
             showLoginOverlay();
           }
@@ -6029,6 +6337,27 @@
         if (now - lastSyncTime > 3000) {
           reloadTasks(true);
         }
+      }
+    });
+
+    window.addEventListener('online', () => {
+      const forceSelect = localStorage.getItem(STORAGE_KEY_FORCE_SELECT_ACCT) === 'true';
+      if (forceSelect) return;
+      const mainAcct = getMainAccountObj();
+      googleAccessToken = (mainAcct && mainAcct.accessToken) || localStorage.getItem(STORAGE_KEY_ACCESS_TOKEN) || '';
+      const exp = Number((mainAcct && mainAcct.expiresAt) || localStorage.getItem(STORAGE_KEY_TOKEN_EXP) || '0');
+      if (!googleAccessToken || Date.now() >= exp - 60000) {
+        if (hasLoadedData) {
+          showSyncStatusPill('reauth', '再ログインで最新へ同期できます', '再ログイン', 'login', true);
+        }
+        return;
+      }
+      reloadTasks(true);
+    });
+
+    window.addEventListener('offline', () => {
+      if (hasLoadedData) {
+        showSyncStatusPill('offline', 'オフライン表示中（キャッシュ）', '再試行', 'retry', true);
       }
     });
 
@@ -6070,7 +6399,9 @@
         customTaskOrderMap = {};
         saveCustomTaskOrderMap();
       }
-      renderTasks(latestTasksList);
+      if (hasLoadedData) {
+        renderTasks(latestTasksList);
+      }
       schedulePushSettingsToGoogleAccount();
     }
 
@@ -6562,7 +6893,9 @@
       skipHolidaysOnPostpone = !skipHolidaysOnPostpone;
       localStorage.setItem('skipHolidaysOnPostpone', String(skipHolidaysOnPostpone));
       updateSkipToggleUI();
-      renderTasks(latestTasksList);
+      if (hasLoadedData) {
+        renderTasks(latestTasksList);
+      }
       schedulePushSettingsToGoogleAccount();
     }
 
@@ -7464,21 +7797,37 @@
         currentTasksMap[t.id] = t;
       });
 
+      const paneActive = document.getElementById('paneActive');
+      const paneCompleted = document.getElementById('paneCompleted');
+      const paneDeleted = document.getElementById('paneDeleted');
+      const countActiveEl = document.getElementById('countActive');
+      const countCompletedEl = document.getElementById('countCompleted');
+      const countDeletedEl = document.getElementById('countDeleted');
+
+      // 初回データ読込前は「未完了タスクはありません」へ上書きせず読み込み中を維持
+      if (!hasLoadedData) {
+        if (paneActive) {
+          paneActive.innerHTML = '<p class="status-msg">読み込み中...</p>';
+        }
+        if (paneCompleted) paneCompleted.innerHTML = '';
+        if (paneDeleted) paneDeleted.innerHTML = '';
+        if (countActiveEl) countActiveEl.textContent = '0';
+        if (countCompletedEl) countCompletedEl.textContent = '0';
+        if (countDeletedEl) countDeletedEl.textContent = '0';
+        return;
+      }
+
       const activeTasks = latestTasksList.filter(t => !t.isCompleted && !t.isDeleted);
       const completedTasks = latestTasksList.filter(t => t.isCompleted && !t.isDeleted);
       const deletedTasks = latestTasksList.filter(t => t.isDeleted);
 
       sortActiveTasksList(activeTasks);
 
-      const countActiveEl = document.getElementById('countActive');
-      const countCompletedEl = document.getElementById('countCompleted');
-      const countDeletedEl = document.getElementById('countDeleted');
       if (countActiveEl) countActiveEl.textContent = activeTasks.length;
       if (countCompletedEl) countCompletedEl.textContent = completedTasks.length;
       if (countDeletedEl) countDeletedEl.textContent = deletedTasks.length;
 
       // 1. 「未完了」ペイン描画
-      const paneActive = document.getElementById('paneActive');
       if (paneActive) {
         let htmlActive = '';
         const overdueTasks = activeTasks.filter(t => t.isOverdue);
@@ -7519,15 +7868,15 @@
 
             htmlActive += `
               <div class="task-item${itemOverdueClass}" data-task-id="${escapeHtml(t.id)}" data-date-key="${escapeHtml(t.dateInput)}">
-                <input type="checkbox" onchange="toggleTask('${t.id}', this)">
-                <div class="task-content" onclick="openEditModal('${t.id}')">
+                <input type="checkbox" onchange="toggleTask('${escapeJsString(t.id)}', this)">
+                <div class="task-content" onclick="openEditModal('${escapeJsString(t.id)}')">
                   <div class="task-title">${escapeHtml(t.title)}</div>
                   ${descPreview}
                   ${urlBadges}
                 </div>
-                <span class="task-meta" onclick="openEditModal('${t.id}')">${escapeHtml(metaText)}</span>
-                <button class="postpone-btn" title="先送り" onclick="postponeTask('${t.id}', this)">翌</button>
-                <button class="delete-btn" title="削除済みへ移動" onclick="deleteTask('${t.id}', this)">${TRASH_ICON_SVG}</button>
+                <span class="task-meta" onclick="openEditModal('${escapeJsString(t.id)}')">${escapeHtml(metaText)}</span>
+                <button class="postpone-btn" title="先送り" onclick="postponeTask('${escapeJsString(t.id)}', this)">翌</button>
+                <button class="delete-btn" title="削除済みへ移動" onclick="deleteTask('${escapeJsString(t.id)}', this)">${TRASH_ICON_SVG}</button>
               </div>
             `;
           });
@@ -7561,15 +7910,15 @@
 
             htmlActive += `
               <div class="task-item${itemOverdueClass}" data-task-id="${escapeHtml(t.id)}" data-date-key="${escapeHtml(t.dateInput)}">
-                <input type="checkbox" onchange="toggleTask('${t.id}', this)">
-                <div class="task-content" onclick="openEditModal('${t.id}')">
+                <input type="checkbox" onchange="toggleTask('${escapeJsString(t.id)}', this)">
+                <div class="task-content" onclick="openEditModal('${escapeJsString(t.id)}')">
                   <div class="task-title">${escapeHtml(t.title)}</div>
                   ${descPreview}
                   ${urlBadges}
                 </div>
-                ${timeDisplay ? `<span class="task-meta" onclick="openEditModal('${t.id}')">${escapeHtml(timeDisplay)}</span>` : ''}
-                <button class="postpone-btn" title="先送り" onclick="postponeTask('${t.id}', this)">翌</button>
-                <button class="delete-btn" title="削除済みへ移動" onclick="deleteTask('${t.id}', this)">${TRASH_ICON_SVG}</button>
+                ${timeDisplay ? `<span class="task-meta" onclick="openEditModal('${escapeJsString(t.id)}')">${escapeHtml(timeDisplay)}</span>` : ''}
+                <button class="postpone-btn" title="先送り" onclick="postponeTask('${escapeJsString(t.id)}', this)">翌</button>
+                <button class="delete-btn" title="削除済みへ移動" onclick="deleteTask('${escapeJsString(t.id)}', this)">${TRASH_ICON_SVG}</button>
               </div>
             `;
           });
@@ -7579,7 +7928,6 @@
       }
 
       // 2. 「完了済み」ペイン描画
-      const paneCompleted = document.getElementById('paneCompleted');
       if (paneCompleted) {
         let htmlCompleted = '';
         if (completedTasks.length === 0) {
@@ -7597,14 +7945,14 @@
 
             htmlCompleted += `
               <div class="task-item completed">
-                <input type="checkbox" checked onchange="toggleTask('${t.id}', this)">
-                <div class="task-content" onclick="openEditModal('${t.id}')">
+                <input type="checkbox" checked onchange="toggleTask('${escapeJsString(t.id)}', this)">
+                <div class="task-content" onclick="openEditModal('${escapeJsString(t.id)}')">
                   <div class="task-title">${escapeHtml(t.title)}</div>
                   ${descPreview}
                   ${urlBadges}
                 </div>
-                <span class="task-meta" onclick="openEditModal('${t.id}')">${escapeHtml(metaText)}</span>
-                <button class="delete-btn" title="削除済みへ移動" onclick="deleteTask('${t.id}', this)">${TRASH_ICON_SVG}</button>
+                <span class="task-meta" onclick="openEditModal('${escapeJsString(t.id)}')">${escapeHtml(metaText)}</span>
+                <button class="delete-btn" title="削除済みへ移動" onclick="deleteTask('${escapeJsString(t.id)}', this)">${TRASH_ICON_SVG}</button>
               </div>
             `;
           });
@@ -7613,7 +7961,6 @@
       }
 
       // 3. 「削除済み」ペイン描画
-      const paneDeleted = document.getElementById('paneDeleted');
       if (paneDeleted) {
         let htmlDeleted = '';
         if (deletedTasks.length > 0) {
@@ -7640,14 +7987,14 @@
 
             htmlDeleted += `
               <div class="task-item deleted">
-                <div class="task-content" onclick="openEditModal('${t.id}')">
+                <div class="task-content" onclick="openEditModal('${escapeJsString(t.id)}')">
                   <div class="task-title">${escapeHtml(t.title)}</div>
                   ${descPreview}
                   ${urlBadges}
                 </div>
-                <span class="task-meta" onclick="openEditModal('${t.id}')">${escapeHtml(metaText)}</span>
-                <button class="restore-btn" title="未完了へ戻す" onclick="restoreTask('${t.id}', this)">復元</button>
-                <button class="delete-btn" title="完全に削除" onclick="permanentDeleteTask('${t.id}', '${escapeJsString(t.title)}', this)">${TRASH_ICON_SVG}</button>
+                <span class="task-meta" onclick="openEditModal('${escapeJsString(t.id)}')">${escapeHtml(metaText)}</span>
+                <button class="restore-btn" title="未完了へ戻す" onclick="restoreTask('${escapeJsString(t.id)}', this)">復元</button>
+                <button class="delete-btn" title="完全に削除" onclick="permanentDeleteTask('${escapeJsString(t.id)}', '${escapeJsString(t.title)}', this)">${TRASH_ICON_SVG}</button>
               </div>
             `;
           });
@@ -7657,15 +8004,26 @@
     }
 
     function handleError(err) {
+      if (err && err.isOffline) {
+        showSyncStatusPill('offline', 'オフライン表示中（キャッシュ）', '再試行', 'retry', true);
+        alert('オフラインのため変更を保存できませんでした。通信回復後に再度お試しください。');
+        return;
+      }
+      if (err && err.isAuthError) {
+        if (hasLoadedData) {
+          showSyncStatusPill('reauth', '再ログインが必要です', '再ログイン', 'login', true);
+        }
+        return;
+      }
       alert('エラーが発生しました: ' + (err.message || err));
     }
 
     function escapeHtml(str) {
-      return str.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+      return String(str == null ? '' : str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     }
 
     function escapeJsString(str) {
-      return str.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+      return String(str == null ? '' : str).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
     }
   </script>
 </body>
