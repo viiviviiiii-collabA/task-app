@@ -7212,8 +7212,7 @@
         `<span style="color: ${seg.color};">${escapeHtml(seg.text)}</span>`
       ).join('<span class="note-sep"> , </span>');
     }
-
-    function stripDeletedPrefix(title) {
+    
     function stripDeletedPrefix(title) {
       const str = String(title || '').trim();
       return str.startsWith(DELETED_PREFIX) ? str.slice(DELETED_PREFIX.length).trim() : str;
