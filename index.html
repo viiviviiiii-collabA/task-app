@@ -9179,37 +9179,6 @@
       }).join('');
     }
 
-      results.sort((a, b) => b.ts - a.ts);
-      globalSearchResultsCache = results;
-      statusEl.textContent = `${results.length}件ヒット`;
-
-      if (results.length === 0) {
-        listEl.innerHTML = '<p class="status-msg">該当するタスク・予定は見つかりませんでした</p>';
-        return;
-      }
-
-      const kindLabelMap = {
-        active: '未完了タスク',
-        completed: '完了済みタスク',
-        deleted: '削除タスク',
-        event: '予定'
-      };
-
-      listEl.innerHTML = results.map((item, idx) => {
-        const cls = item.kind === 'completed' ? 'is-completed'
-          : (item.kind === 'deleted' ? 'is-deleted' : (item.kind === 'event' ? 'is-event' : ''));
-        return `
-          <div class="search-result-item ${cls}" onclick="openSearchResultEdit(${idx})">
-            <div class="agenda-item-main">
-              <div class="agenda-item-title">${escapeHtml(item.title)}</div>
-              <div class="agenda-item-source">${escapeHtml(item.dateInput)} ・ ${escapeHtml(kindLabelMap[item.kind] || '')} ・ ${escapeHtml(item.sourceName)}</div>
-            </div>
-            <span class="agenda-item-time">${escapeHtml(item.timeLabel)}</span>
-          </div>
-        `;
-      }).join('');
-    }
-
     function openSearchResultEdit(idx) {
       const item = globalSearchResultsCache[idx];
       if (!item) return;
