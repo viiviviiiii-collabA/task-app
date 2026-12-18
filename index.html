@@ -8901,6 +8901,7 @@
 
     async function runGlobalSearch() {
       const q = (document.getElementById('globalSearchInput').value || '').trim();
+      const qLower = q.toLowerCase();
       const acctFilter = document.getElementById('searchAccountFilter').value || 'all';
       const showActive = document.getElementById('searchTypeActive').checked;
       const showCompleted = document.getElementById('searchTypeCompleted').checked;
@@ -8919,16 +8920,22 @@
       statusEl.textContent = '検索中...';
       const results = [];
       const seenKeys = new Set();
+      let apiErrorCount = 0;
+      let lastErrorMsg = '';
 
       const mainAcct = getMainAccountObj();
       const mainEmailLower = String((mainAcct && mainAcct.email) || '').toLowerCase();
 
-      const targetCals = (currentCalendarsList || []).filter(cal => {
-        const isMainCal = Boolean(cal.isMainPrimary || cal.key === 'primary' || String(cal.accountEmail || '').toLowerCase() === mainEmailLower);
+      const matchesAccountFilter = (accountEmail, isMainPrimary) => {
+        const isMainCal = Boolean(isMainPrimary || String(accountEmail || '').toLowerCase() === mainEmailLower);
         if (acctFilter === 'primary' && !isMainCal) return false;
         if (acctFilter === 'sub' && isMainCal) return false;
         return true;
-      });
+      };
+
+      const targetCals = (currentCalendarsList || []).filter(cal =>
+        matchesAccountFilter(cal.accountEmail, cal.isMainPrimary || cal.key === 'primary')
+      );
 
       const isOnline = (typeof navigator === 'undefined' || navigator.onLine !== false);
       if (isOnline && targetCals.length > 0) {
@@ -8966,7 +8973,7 @@
               const startDate = isAllDay ? parseYMDToLocalDate(ev.start.date) : new Date(ev.start.dateTime);
               const dateInput = isAllDay ? ev.start.date : extractYMDFromISO(ev.start.dateTime);
               const sTime = isAllDay ? '' : extractHHMMFromISO(ev.start.dateTime);
-              const eTime = isAllDay ? '' : extractHHMMFromISO(ev.start.dateTime);
+              const eTime = isAllDay ? '' : extractHHMMFromISO(ev.end && ev.end.dateTime ? ev.end.dateTime : ev.start.dateTime);
 
               results.push({
                 id: ev.id,
@@ -8984,9 +8991,85 @@
                 ts: startDate.getTime()
               });
             });
-          } catch (e) {}
+          } catch (e) {
+            apiErrorCount++;
+            lastErrorMsg = (e && e.message) ? e.message : '通信エラー';
+          }
         }));
       }
+
+      // オフライン時・API失敗時でもローカルキャッシュ内を検索して補完
+      if (!isOnline || apiErrorCount > 0 || targetCals.length === 0) {
+        (latestTasksList || []).forEach(t => {
+          if (!t || !matchesAccountFilter(t.accountEmail, true)) return;
+          const kind = t.isDeleted ? 'deleted' : (t.isCompleted ? 'completed' : 'active');
+          if (kind === 'active' && !showActive) return;
+          if (kind === 'completed' && !showCompleted) return;
+          if (kind === 'deleted' && !showDeleted) return;
+
+          const hay = `${t.title || ''} ${t.description || ''}`.toLowerCase();
+          if (!hay.includes(qLower)) return;
+          const key = `primary:${t.id}`;
+          if (seenKeys.has(key)) return;
+          seenKeys.add(key);
+
+          results.push({
+            id: t.id,
+            calendarId: t.calendarId || 'primary',
+            accountEmail: t.accountEmail || '',
+            colorId: String(t.colorId || ''),
+            sourceName: 'キャッシュ（タスク）',
+            kind: kind,
+            title: t.title || '(無題)',
+            dateInput: t.dateInput || '',
+            startTime: t.time || '',
+            endTime: t.endTime || '',
+            timeLabel: t.time ? (t.endTime && t.endTime !== t.time ? `${t.time}〜${t.endTime}` : t.time) : '終日',
+            description: t.description || '',
+            ts: t.timestamp || 0
+          });
+        });
+      }
+
+      results.sort((a, b) => b.ts - a.ts);
+      globalSearchResultsCache = results;
+
+      if (apiErrorCount > 0 && results.length === 0) {
+        statusEl.textContent = `検索エラー: ${lastErrorMsg}`;
+      } else if (apiErrorCount > 0) {
+        statusEl.textContent = `${results.length}件ヒット（一部エラー: ${lastErrorMsg}）`;
+      } else if (!isOnline) {
+        statusEl.textContent = `${results.length}件ヒット（オフラインキャッシュ）`;
+      } else {
+        statusEl.textContent = `${results.length}件ヒット`;
+      }
+
+      if (results.length === 0) {
+        listEl.innerHTML = '<p class="status-msg">該当するタスク・予定は見つかりませんでした</p>';
+        return;
+      }
+
+      const kindLabelMap = {
+        active: '未完了タスク',
+        completed: '完了済みタスク',
+        deleted: '削除タスク',
+        event: '予定'
+      };
+
+      listEl.innerHTML = results.map((item, idx) => {
+        const cls = item.kind === 'completed' ? 'is-completed'
+          : (item.kind === 'deleted' ? 'is-deleted' : (item.kind === 'event' ? 'is-event' : ''));
+        return `
+          <div class="search-result-item ${cls}" onclick="openSearchResultEdit(${idx})">
+            <div class="agenda-item-main">
+              <div class="agenda-item-title">${escapeHtml(item.title)}</div>
+              <div class="agenda-item-source">${escapeHtml(item.dateInput)} ・ ${escapeHtml(kindLabelMap[item.kind] || '')} ・ ${escapeHtml(item.sourceName)}</div>
+            </div>
+            <span class="agenda-item-time">${escapeHtml(item.timeLabel)}</span>
+          </div>
+        `;
+      }).join('');
+    }
 
       results.sort((a, b) => b.ts - a.ts);
       globalSearchResultsCache = results;
