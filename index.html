@@ -5791,6 +5791,68 @@
       renderCreateColorPicker();
     }
 
+    function handleCreateRecurrenceChange() {
+      const typeSel = document.getElementById('createRecurrenceType');
+      const optBox = document.getElementById('createRecurrenceOptions');
+      if (!typeSel || !optBox) return;
+      optBox.style.display = (typeSel.value === 'none') ? 'none' : 'block';
+      handleCreateRecurrenceEndChange();
+    }
+
+    function handleCreateRecurrenceEndChange() {
+      const endSel = document.getElementById('createRecurrenceEndType');
+      const countWrap = document.getElementById('createRecurrenceCountWrap');
+      const untilWrap = document.getElementById('createRecurrenceUntilWrap');
+      if (!endSel || !countWrap || !untilWrap) return;
+
+      countWrap.style.display = (endSel.value === 'count') ? 'block' : 'none';
+      untilWrap.style.display = (endSel.value === 'until') ? 'block' : 'none';
+    }
+
+    function buildCreateRecurrenceRule(dateStr) {
+      const typeSel = document.getElementById('createRecurrenceType');
+      if (!typeSel || typeSel.value === 'none') return null;
+
+      let rule = '';
+      switch (typeSel.value) {
+        case 'daily':
+          rule = 'RRULE:FREQ=DAILY';
+          break;
+        case 'weekday':
+          rule = 'RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR';
+          break;
+        case 'weekly':
+          rule = 'RRULE:FREQ=WEEKLY';
+          break;
+        case 'monthly':
+          rule = 'RRULE:FREQ=MONTHLY';
+          break;
+        case 'yearly':
+          rule = 'RRULE:FREQ=YEARLY';
+          break;
+        default:
+          return null;
+      }
+
+      const endType = (document.getElementById('createRecurrenceEndType') || {}).value || 'never';
+      if (endType === 'count') {
+        const rawCount = parseInt((document.getElementById('createRecurrenceCount') || {}).value, 10);
+        if (!isNaN(rawCount) && rawCount >= 1) {
+          rule += `;COUNT=${rawCount}`;
+        }
+      } else if (endType === 'until') {
+        const untilStr = ((document.getElementById('createRecurrenceUntil') || {}).value || '').trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(untilStr)) {
+          const compact = untilStr.replace(/-/g, '');
+          // 終日予定は日付のみ、時間指定予定は当日23:59:59 JST (= 14:59:59 UTC) まで含める
+          const hasTime = Boolean((document.getElementById('createTime') || {}).value);
+          rule += hasTime ? `;UNTIL=${compact}T145959Z` : `;UNTIL=${compact}`;
+        }
+      }
+
+      return [rule];
+    }
+
     async function openCreateDetailModal(presetDateYMD) {
       clearInputMiniCalSilently();
 
@@ -5818,6 +5880,16 @@
       document.getElementById('createDescription').value = '';
       document.getElementById('createAddToChecklist').checked = false;
       selectedCreateColorId = '';
+
+      const recTypeEl = document.getElementById('createRecurrenceType');
+      if (recTypeEl) recTypeEl.value = 'none';
+      const recEndEl = document.getElementById('createRecurrenceEndType');
+      if (recEndEl) recEndEl.value = 'never';
+      const recCountEl = document.getElementById('createRecurrenceCount');
+      if (recCountEl) recCountEl.value = '5';
+      const recUntilEl = document.getElementById('createRecurrenceUntil');
+      if (recUntilEl) recUntilEl.value = '';
+      handleCreateRecurrenceChange();
 
       handleCreateCalendarChange();
       updateCreateModalDateNote();
@@ -6000,6 +6072,11 @@
           body.end   = { date: addDaysToYMD(dateStr, 1) };
         }
 
+        const recurrenceArr = buildCreateRecurrenceRule(dateStr);
+        if (recurrenceArr) {
+          body.recurrence = recurrenceArr;
+        }
+        
         await callGoogleCalendarApiForAccount(
           targetAccountEmail,
           `/calendars/${encodeURIComponent(rawCalId)}/events`,
