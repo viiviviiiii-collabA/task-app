@@ -2345,6 +2345,37 @@
         <div id="createColorSelectedName" class="event-color-selected-name">選択中：デフォルト色</div>
       </div>
 
+<div class="form-group">
+        <label for="createRecurrenceType">繰り返し</label>
+        <select id="createRecurrenceType" onchange="handleCreateRecurrenceChange()">
+          <option value="none">繰り返さない</option>
+          <option value="daily">毎日</option>
+          <option value="weekday">平日のみ（月〜金）</option>
+          <option value="weekly">毎週</option>
+          <option value="monthly">毎月</option>
+          <option value="yearly">毎年</option>
+        </select>
+
+        <div id="createRecurrenceOptions" style="display:none; margin-top:8px; padding:10px; background:var(--bg-sub); border:1px solid var(--border-main); border-radius:8px;">
+          <label for="createRecurrenceEndType" style="margin-bottom:4px;">終了条件</label>
+          <select id="createRecurrenceEndType" onchange="handleCreateRecurrenceEndChange()" style="padding:8px 10px; font-size:13px;">
+            <option value="never">終了日なし（無期限）</option>
+            <option value="count">回数で指定</option>
+            <option value="until">終了日で指定</option>
+          </select>
+
+          <div id="createRecurrenceCountWrap" style="display:none; margin-top:8px;">
+            <input type="number" id="createRecurrenceCount" min="2" max="999" value="5" placeholder="例: 5" style="width:100%; padding:8px 10px; font-size:14px; background:var(--bg-input); color:var(--text-main); border:1px solid var(--border-input); border-radius:8px;">
+            <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">※ 指定した回数だけ繰り返し登録します</div>
+          </div>
+
+          <div id="createRecurrenceUntilWrap" style="display:none; margin-top:8px;">
+            <input type="date" id="createRecurrenceUntil" style="padding:8px 10px; font-size:14px;">
+            <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">※ この日を含めて繰り返しを終了します</div>
+          </div>
+        </div>
+      </div>
+      
       <div class="form-group">
         <label for="createDescription">詳細・メモ（Googleカレンダーの説明欄）</label>
         <textarea id="createDescription" oninput="updateCreateModalUrls()" placeholder="場所、メモ、URLなどを入力"></textarea>
