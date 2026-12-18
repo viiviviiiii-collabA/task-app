@@ -892,7 +892,7 @@
       margin: -4px 0 8px 0;
       padding: 0 2px;
     }
-.divider-cal-mini-chip {
+    .divider-cal-mini-chip {
       display: inline-flex;
       align-items: center;
       gap: 4px;
@@ -1189,6 +1189,126 @@
     .input-warning.warn-green {
       color: #4caf50;
     }
+
+    /* タスク入力バー内の通知チェック＆アカウント再認証バー */
+    .input-reauth-bar {
+      max-width: 640px;
+      margin: 0 auto 6px auto;
+      display: none;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .input-reauth-bar.show {
+      display: flex;
+    }
+    .input-reauth-btn {
+      background: rgba(255, 167, 38, 0.16);
+      border: 1px solid rgba(255, 167, 38, 0.55);
+      color: #ffa726;
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .input-reauth-btn.primary {
+      background: rgba(255, 107, 107, 0.16);
+      border-color: rgba(255, 107, 107, 0.55);
+      color: #ff6b6b;
+    }
+    .input-notify-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: bold;
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+      flex-shrink: 0;
+      padding: 0 2px;
+    }
+    .input-notify-label input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      margin: 0;
+      accent-color: var(--accent-btn-bg);
+      cursor: pointer;
+    }
+    .completed-history-btn-wrap {
+      margin: 18px 0 8px 0;
+      text-align: center;
+    }
+    .search-filter-row {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 8px 0 12px 0;
+      padding: 10px;
+      background: var(--bg-sub);
+      border: 1px solid var(--border-main);
+      border-radius: 9px;
+    }
+    .search-check-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px 10px;
+    }
+    .search-check-item {
+      display: flex !important;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 0 !important;
+      font-size: 12px !important;
+      font-weight: bold;
+      color: var(--text-body) !important;
+      cursor: pointer;
+      user-select: none;
+    }
+    .search-check-item input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      accent-color: var(--accent-btn-bg);
+    }
+    .search-result-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      max-height: 55vh;
+      overflow-y: auto;
+    }
+    .search-result-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg-sub);
+      border: 1px solid var(--border-main);
+      border-left: 3px solid var(--accent);
+      border-radius: 9px;
+      padding: 9px 11px;
+      cursor: pointer;
+    }
+    .search-result-item:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--accent);
+    }
+    .search-result-item.is-completed {
+      border-left-color: #616161;
+      opacity: 0.85;
+    }
+    .search-result-item.is-deleted {
+      border-left-color: #ff6b6b;
+      opacity: 0.85;
+    }
+    .search-result-item.is-event {
+      border-left-color: #4285f4;
+    }
+
     .input-bar {
       max-width: 640px;
       margin: 0 auto;
@@ -1286,6 +1406,9 @@
     }
     #createDetailModal {
       z-index: 1150;
+    }
+    #searchModal, #completedHistoryModal {
+      z-index: 1050;
     }
     .modal-overlay.open {
       display: flex;
@@ -1440,7 +1563,7 @@
       cursor: pointer;
     }
 
-    /* 詳細追加モーダル内の予定カラーピッカー */
+    /* 詳細追加・編集モーダル内の予定カラーピッカー */
     .event-color-picker {
       display: flex;
       flex-wrap: wrap;
@@ -2011,7 +2134,6 @@
     });
   </script>
 </head>
-</head>
 <body>
   <!-- 初回起動時・未ログイン時の全画面Googleログイン画面 -->
   <div id="loginOverlay" class="login-overlay">
@@ -2124,6 +2246,7 @@
               <div class="header-actions">
                 <span id="mainNavBtns" style="display:inline-flex; gap:5px;"></span>
                 <button type="button" id="skipToggleBtn" class="skip-toggle-btn" title="「翌」ボタンで土日祝・休日をスキップして翌営業日へ送る設定" onclick="toggleSkipHolidays()">翌:営業日</button>
+                <button type="button" id="searchOpenBtn" class="icon-header-btn" title="検索" onclick="openSearchModal()">🔍</button>
                 <button type="button" id="settingsBtn" class="icon-header-btn" title="設定" onclick="openSettingsModal()">⚙</button>
               </div>
             </div>
@@ -2153,7 +2276,7 @@
     </div>
   </div>
 
-  <!-- 下部固定：入力時ミニカレンダー＋休日警告＋入力バー -->
+  <!-- 下部固定：入力時ミニカレンダー＋再認証バー＋休日警告＋入力バー -->
   <div id="inputBarWrapper" class="input-bar-wrapper">
     <div id="inputMiniCal" class="input-mini-cal">
       <div class="input-mini-cal-top">
@@ -2163,9 +2286,14 @@
       <div id="inputWeekScroll" class="week-scroll" onscroll="handleWeekScroll('input')"></div>
     </div>
 
+    <div id="inputReauthBar" class="input-reauth-bar"></div>
     <div id="inputWarning" class="input-warning"></div>
     <div class="input-bar">
       <input type="text" id="taskInput" onfocus="openInputMiniCal()" onclick="openInputMiniCal()" oninput="checkInputHolidayWarning()" placeholder="例: 会議 4 9時半 / 買い物 2 午前">
+      <label class="input-notify-label" for="inputNotifyCheck" title="チェックするとGoogleカレンダーの通知を有効にして登録します">
+        <input type="checkbox" id="inputNotifyCheck">
+        <span>通知</span>
+      </label>
       <button id="addBtn" class="add-btn" onclick="submitTask()">追加</button>
       <button type="button" id="detailOpenBtn" class="detail-open-btn" onclick="openCreateDetailModal()">詳細</button>
     </div>
@@ -2359,6 +2487,26 @@
         </div>
       </div>
 
+      <div class="opacity-grid">
+        <div class="opacity-col">
+          <label for="settingAgendaCalColor">フルタスク一覧の予定の色</label>
+          <select id="settingAgendaCalColor" onchange="changeAgendaCalColorSettings()">
+            <option value="on">色を反映する</option>
+            <option value="off">反映しない（単色）</option>
+          </select>
+        </div>
+        <div class="opacity-col">
+          <label for="settingAgendaCalOpacity">フルタスク一覧の色の濃さ</label>
+          <select id="settingAgendaCalOpacity" onchange="changeAgendaCalColorSettings()">
+            <option value="ultra_light">超薄</option>
+            <option value="light">薄め</option>
+            <option value="normal">標準</option>
+            <option value="dark">濃いめ</option>
+            <option value="strong">特濃</option>
+          </select>
+        </div>
+      </div>
+
       <hr class="modal-section-divider">
 
       <div class="form-group">
@@ -2415,7 +2563,63 @@
     </div>
   </div>
 
-  <!-- タスク・予定編集用モーダルダイアログ（AIに相談ボタン付き） -->
+  <!-- 過去1年分の完了済みタスク履歴モーダル -->
+  <div id="completedHistoryModal" class="modal-overlay" onclick="if(event.target.id==='completedHistoryModal') closeCompletedHistoryModal()">
+    <div class="modal-box" style="max-width: 520px;">
+      <div class="day-detail-header">
+        <span class="day-detail-date">過去1年分の完了済み履歴</span>
+        <span id="completedHistoryCount" class="day-detail-offset">0件</span>
+      </div>
+      <div id="completedHistoryBody" class="search-result-list">
+        <p class="status-msg">読み込み中...</p>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-cancel" onclick="closeCompletedHistoryModal()">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- タスク・予定 全体検索モーダル -->
+  <div id="searchModal" class="modal-overlay" onclick="if(event.target.id==='searchModal') closeSearchModal()">
+    <div class="modal-box" style="max-width: 520px;">
+      <h3 class="modal-title" style="margin-bottom: 10px;">タスク・予定の検索</h3>
+      <div class="form-group" style="margin-bottom: 8px;">
+        <input type="text" id="globalSearchInput" placeholder="検索ワードを入力（過去・現在・未来）" oninput="scheduleGlobalSearch()">
+      </div>
+      <div class="search-filter-row">
+        <select id="searchAccountFilter" title="対象アカウント" onchange="runGlobalSearch()" style="padding: 8px 10px; font-size: 13px; font-weight: bold;">
+          <option value="all">アカウント：すべて</option>
+          <option value="primary">アカウント：メインのみ</option>
+          <option value="sub">アカウント：サブのみ</option>
+        </select>
+        <div class="search-check-grid">
+          <label class="search-check-item">
+            <input type="checkbox" id="searchTypeActive" checked onchange="runGlobalSearch()">
+            <span>未完了タスク</span>
+          </label>
+          <label class="search-check-item">
+            <input type="checkbox" id="searchTypeCompleted" checked onchange="runGlobalSearch()">
+            <span>完了済みタスク</span>
+          </label>
+          <label class="search-check-item">
+            <input type="checkbox" id="searchTypeDeleted" checked onchange="runGlobalSearch()">
+            <span>削除タスク</span>
+          </label>
+          <label class="search-check-item">
+            <input type="checkbox" id="searchTypeEvent" checked onchange="runGlobalSearch()">
+            <span>予定</span>
+          </label>
+        </div>
+      </div>
+      <div id="searchStatusNote" class="tab-hint" style="margin: 4px 0 8px 0;"></div>
+      <div id="globalSearchResults" class="search-result-list"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn-cancel" onclick="closeSearchModal()">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- タスク・予定編集用モーダルダイアログ（色変更・削除・AIに相談付き） -->
   <div id="editModal" class="modal-overlay" onclick="closeModalOnBg(event)">
     <div class="modal-box">
       <h3 id="editModalTitle" class="modal-title" style="margin-bottom: 16px;">タスクの編集</h3>
@@ -2450,12 +2654,20 @@
         </div>
       </div>
       <div class="form-group">
+        <label>色（Googleカレンダー）</label>
+        <div id="editColorPicker" class="event-color-picker"></div>
+        <div id="editColorSelectedName" class="event-color-selected-name">選択中：デフォルト色</div>
+      </div>
+      <div class="form-group">
         <label for="editDescription">詳細・メモ（Googleカレンダーの説明欄）</label>
         <textarea id="editDescription" oninput="updateModalUrls()" placeholder="メモやURL、場所などを入力"></textarea>
         <div id="modalUrlList" class="modal-url-list"></div>
       </div>
       <div class="modal-actions" style="justify-content: space-between; flex-wrap: wrap;">
-        <button type="button" class="btn-cancel" style="color: var(--accent); border-color: var(--accent-tint-border);" onclick="consultTaskWithAI()">AIに相談</button>
+        <div style="display: flex; gap: 6px; align-items: center;">
+          <button type="button" class="btn-danger-outline" onclick="deleteFromEditModal()">削除</button>
+          <button type="button" class="btn-cancel" style="color: var(--accent); border-color: var(--accent-tint-border);" onclick="consultTaskWithAI()">AIに相談</button>
+        </div>
         <div style="display: flex; gap: 8px;">
           <button type="button" class="btn-cancel" onclick="closeEditModal()">キャンセル</button>
           <button type="button" id="saveEditBtn" class="btn-save" onclick="saveTaskEdit()">保存</button>
@@ -2493,6 +2705,7 @@
       { id: '11', name: 'トマト',       hex: '#d50000', rgb: '213, 0, 0' }
     ];
     let selectedCreateColorId = '';
+    let selectedEditColorId = '';
 
     function getGoogleEventChipStyle(colorId) {
       if (!colorId) return '';
@@ -2503,28 +2716,30 @@
       return `background-color: rgba(${found.rgb}, ${bgAlpha}); color: var(--text-main);`;
     }
 
-    const STORAGE_KEY_ACCESS_TOKEN      = 'task_pwa_oauth_token';
-    const STORAGE_KEY_TOKEN_EXP         = 'task_pwa_oauth_exp';
-    const STORAGE_KEY_USER_EMAIL        = 'task_pwa_user_email';
-    const STORAGE_KEY_MULTI_ACCOUNTS    = 'task_pwa_multi_accounts';
-    const STORAGE_KEY_DATA_CACHE        = 'task_pwa_data_cache_v1';
-    const STORAGE_KEY_NATIVE_MODE       = 'task_pwa_native_auth_mode';
-    const STORAGE_KEY_FORCE_SELECT_ACCT = 'task_pwa_force_select_account';
-    const STORAGE_KEY_COLOR_RULES       = 'task_pwa_cal_color_rules';
-    const STORAGE_KEY_SORT_ORDER        = 'task_pwa_sort_order';
+    const STORAGE_KEY_ACCESS_TOKEN        = 'task_pwa_oauth_token';
+    const STORAGE_KEY_TOKEN_EXP           = 'task_pwa_oauth_exp';
+    const STORAGE_KEY_USER_EMAIL          = 'task_pwa_user_email';
+    const STORAGE_KEY_MULTI_ACCOUNTS      = 'task_pwa_multi_accounts';
+    const STORAGE_KEY_DATA_CACHE          = 'task_pwa_data_cache_v1';
+    const STORAGE_KEY_NATIVE_MODE         = 'task_pwa_native_auth_mode';
+    const STORAGE_KEY_FORCE_SELECT_ACCT   = 'task_pwa_force_select_account';
+    const STORAGE_KEY_COLOR_RULES         = 'task_pwa_cal_color_rules';
+    const STORAGE_KEY_SORT_ORDER          = 'task_pwa_sort_order';
     const STORAGE_KEY_DIVIDER_PREVIEW     = 'task_pwa_show_divider_cal_preview';
     const STORAGE_KEY_DIVIDER_COLOR       = 'task_pwa_divider_cal_color';
     const STORAGE_KEY_DIVIDER_OPACITY     = 'task_pwa_divider_cal_opacity';
+    const STORAGE_KEY_AGENDA_COLOR        = 'task_pwa_agenda_cal_color';
+    const STORAGE_KEY_AGENDA_OPACITY      = 'task_pwa_agenda_cal_opacity';
     const STORAGE_KEY_DEDUP_PRIORITY_ACCT = 'task_pwa_dedup_priority_acct';
-    const STORAGE_KEY_BG_THEME          = 'task_pwa_bg_theme';
-    const STORAGE_KEY_ACCENT_COLOR      = 'task_pwa_accent_color';
-    const STORAGE_KEY_PAGE_ORDER        = 'task_pwa_page_order_v2';
-    const STORAGE_KEY_DEFAULT_PAGE      = 'task_pwa_default_page';
-    const STORAGE_KEY_AGENDA_SORT       = 'task_pwa_agenda_sort';
-    const STORAGE_KEY_AGENDA_FILTER     = 'task_pwa_agenda_filter';
-    const STORAGE_KEY_MINI_OPACITY      = 'task_pwa_mini_cal_opacity';
-    const STORAGE_KEY_FULL_OPACITY      = 'task_pwa_full_cal_opacity';
-    const STORAGE_KEY_CUSTOM_TASK_ORD   = 'task_pwa_custom_task_order';
+    const STORAGE_KEY_BG_THEME            = 'task_pwa_bg_theme';
+    const STORAGE_KEY_ACCENT_COLOR        = 'task_pwa_accent_color';
+    const STORAGE_KEY_PAGE_ORDER          = 'task_pwa_page_order_v2';
+    const STORAGE_KEY_DEFAULT_PAGE        = 'task_pwa_default_page';
+    const STORAGE_KEY_AGENDA_SORT         = 'task_pwa_agenda_sort';
+    const STORAGE_KEY_AGENDA_FILTER       = 'task_pwa_agenda_filter';
+    const STORAGE_KEY_MINI_OPACITY        = 'task_pwa_mini_cal_opacity';
+    const STORAGE_KEY_FULL_OPACITY        = 'task_pwa_full_cal_opacity';
+    const STORAGE_KEY_CUSTOM_TASK_ORD     = 'task_pwa_custom_task_order';
 
     const BG_THEMES = {
       dark: {
@@ -2840,6 +3055,9 @@
     let showDividerCalColor = localStorage.getItem(STORAGE_KEY_DIVIDER_COLOR) !== 'false';
     let dividerCalOpacity = localStorage.getItem(STORAGE_KEY_DIVIDER_OPACITY) || 'normal';
     if (!OPACITY_LEVELS[dividerCalOpacity]) dividerCalOpacity = 'normal';
+    let showAgendaCalColor = localStorage.getItem(STORAGE_KEY_AGENDA_COLOR) !== 'false';
+    let agendaCalOpacity = localStorage.getItem(STORAGE_KEY_AGENDA_OPACITY) || 'normal';
+    if (!OPACITY_LEVELS[agendaCalOpacity]) agendaCalOpacity = 'normal';
     let dedupPriorityAccountEmail = localStorage.getItem(STORAGE_KEY_DEDUP_PRIORITY_ACCT) || '';
 
     const TAB_ORDER = ['active', 'completed', 'deleted'];
@@ -2942,17 +3160,7 @@
     // =========================================================================
     // オフライン表示用ローカルキャッシュ保存・復元・削除
     // =========================================================================
-    function formatCacheTimeLabel(ts) {
-      if (!ts) return '';
-      try {
-        const d = new Date(ts);
-        return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-      } catch (e) {
-        return '';
-      }
-    }
-
-  function pruneDateMapForCache(dateMap, minYmd, maxYmd) {
+    function pruneDateMapForCache(dateMap, minYmd, maxYmd) {
       const out = {};
       if (!dateMap || typeof dateMap !== 'object') return out;
       Object.keys(dateMap).forEach((k) => {
@@ -3205,7 +3413,6 @@
           handled = true;
           acceptedToken = true;
         } else if (token && forceSelect) {
-          // 全ログアウト後はネイティブキャッシュトークンを無視して勝手に再ログインさせない
           handled = true;
         } else if (failed) {
           sessionStorage.setItem('native_refresh_attempted', '1');
@@ -3271,7 +3478,6 @@
 
     // =========================================================================
     // Google Identity Services (OAuth 2.0) 認証管理
-    // ※ポップアップブロック防止のため、自動ログイン／自動更新で requestAccessToken は呼ばない
     // =========================================================================
     function initGoogleAuth() {
       if (!window.google || !google.accounts || !google.accounts.oauth2) {
@@ -3336,7 +3542,7 @@
 
     function showLoginOverlay() {
       modalStack = [];
-      ['createDetailModal', 'editModal', 'dayEventsModal', 'settingsModal', 'inputMiniCal'].forEach(hideOverlayDomOnly);
+      ['createDetailModal', 'editModal', 'dayEventsModal', 'settingsModal', 'searchModal', 'completedHistoryModal', 'inputMiniCal'].forEach(hideOverlayDomOnly);
       setAppPaneIndex(getDefaultPaneIndex(), false);
 
       const mainAcct = getMainAccountObj();
@@ -3413,14 +3619,13 @@
       if (acct) {
         acct.accessToken = '';
         saveMultiAccountsList();
+        renderInputReauthBar();
       }
 
-      // メインアカウントのみTWAネイティブ更新を1回だけ試行（ポップアップは出さない）
       if (isMainTarget && allowNativeRefresh && requestNativeTokenRefresh(hintEmail, oldTok)) {
         return Promise.reject(makeAuthError('トークンを自動更新しています...'));
       }
 
-      // ポップアップブロック防止のため、ここでは requestAccessToken() を呼ばず非モーダル通知で案内
       if (isMainTarget) {
         if (hasLoadedData) {
           showSyncStatusPill('reauth', '再ログインが必要です', '再ログイン', 'login', true);
@@ -3501,12 +3706,41 @@
       return callGoogleCalendarApiForAccount('', path, method, bodyObj);
     }
 
+    function renderInputReauthBar() {
+      const bar = document.getElementById('inputReauthBar');
+      if (!bar) return;
+
+      const now = Date.now();
+      const expiredAccts = (multiAccountsList || []).filter(acct => {
+        if (!acct || !acct.email) return false;
+        return !acct.accessToken || now >= Number(acct.expiresAt || 0) - 60000;
+      });
+
+      if (expiredAccts.length === 0) {
+        bar.classList.remove('show');
+        bar.innerHTML = '';
+        return;
+      }
+
+      bar.classList.add('show');
+      bar.innerHTML = expiredAccts.map(acct => {
+        const label = acct.isPrimary ? `メイン再認証 (${acct.email})` : `サブ再認証 (${acct.email})`;
+        const cls = acct.isPrimary ? 'input-reauth-btn primary' : 'input-reauth-btn';
+        const onClick = acct.isPrimary
+          ? `startGoogleLogin(false, false)`
+          : `reauthSecondaryAccount('${escapeJsString(acct.email)}')`;
+        return `<button type="button" class="${cls}" onclick="${onClick}">🔑 ${escapeHtml(label)}</button>`;
+      }).join('');
+    }
+
     function renderConnectedAccountsList() {
       const container = document.getElementById('connectedAccountsList');
       if (!container) return;
 
       if (!multiAccountsList || multiAccountsList.length === 0) {
         container.innerHTML = '<div class="rule-empty-note">ログイン中のアカウントはありません</div>';
+        populateDedupPriorityAccountSelect();
+        renderInputReauthBar();
         return;
       }
 
@@ -3559,8 +3793,9 @@
             </div>
           </div>
         `;
-     }).join('');
+      }).join('');
       populateDedupPriorityAccountSelect();
+      renderInputReauthBar();
     }
 
     function populateDedupPriorityAccountSelect() {
@@ -3632,7 +3867,6 @@
         } catch (e) {}
       }
 
-      // 該当アカウントのカレンダー・予定をキャッシュからも即時除外
       const emailLower = email.toLowerCase();
       currentCalendarsList = (currentCalendarsList || []).filter(c => (c.accountEmail || '').toLowerCase() !== emailLower);
       Object.keys(currentEventsByCalendar || {}).forEach(k => {
@@ -3678,6 +3912,7 @@
       localStorage.setItem(STORAGE_KEY_FORCE_SELECT_ACCT, 'true');
       sessionStorage.removeItem('native_refresh_attempted');
       hideSyncStatusPill();
+      renderInputReauthBar();
 
       if (window.google && google.accounts && google.accounts.oauth2) {
         tokensToRevoke.forEach(tok => {
@@ -3732,6 +3967,8 @@
         showDividerCalPreview: showDividerCalPreview,
         showDividerCalColor: showDividerCalColor,
         dividerCalOpacity: dividerCalOpacity,
+        showAgendaCalColor: showAgendaCalColor,
+        agendaCalOpacity: agendaCalOpacity,
         miniCalOpacity: miniCalOpacity,
         fullCalOpacity: fullCalOpacity,
         calColorRules: calColorRules,
@@ -3774,6 +4011,14 @@
       if (cfg.dividerCalOpacity && OPACITY_LEVELS[cfg.dividerCalOpacity]) {
         dividerCalOpacity = cfg.dividerCalOpacity;
         localStorage.setItem(STORAGE_KEY_DIVIDER_OPACITY, dividerCalOpacity);
+      }
+      if (typeof cfg.showAgendaCalColor === 'boolean') {
+        showAgendaCalColor = cfg.showAgendaCalColor;
+        localStorage.setItem(STORAGE_KEY_AGENDA_COLOR, String(showAgendaCalColor));
+      }
+      if (cfg.agendaCalOpacity && OPACITY_LEVELS[cfg.agendaCalOpacity]) {
+        agendaCalOpacity = cfg.agendaCalOpacity;
+        localStorage.setItem(STORAGE_KEY_AGENDA_OPACITY, agendaCalOpacity);
       }
       if (cfg.miniCalOpacity && OPACITY_LEVELS[cfg.miniCalOpacity]) {
         miniCalOpacity = cfg.miniCalOpacity;
@@ -3981,7 +4226,6 @@
 
     // =========================================================================
     // Google Calendar API v3 全アカウント統合データ取得・同期処理
-    // ※追加アカウントが期限切れ／通信失敗でも前回キャッシュを保持する
     // =========================================================================
     async function fetchEventsPagedForAccount(accountEmail, calendarId, timeMinIso, timeMaxIso) {
       let items = [];
@@ -4014,7 +4258,8 @@
       const todayStartObj = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       const todayStart = todayStartObj.getTime();
       const startObj = new Date(now.getFullYear(), now.getMonth() - 2, 1);
-      const archiveCutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7).getTime();
+      // 完了済み・削除済みのデフォルト取得範囲は2週間（14日）
+      const archiveCutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 14).getTime();
       const endObj = new Date(now.getFullYear() + 1, now.getMonth(), now.getDate() + 7);
 
       const timeMinIso = formatDateTimeISO(startObj);
@@ -4245,7 +4490,6 @@
             });
           });
         } catch (secErr) {
-          // 期限切れや通信失敗時は前回のキャッシュ予定をそのまま残す
           const secEmailLower = secAcct.email.toLowerCase();
           prevCalendarsList.forEach(prevCal => {
             if ((prevCal.accountEmail || '').toLowerCase() === secEmailLower) {
@@ -4343,7 +4587,6 @@
           isDataSyncing = false;
           inFlightReloadPromise = null;
           if (!hasLoadedData) {
-            // キャッシュなしのまま通信できなかった場合も「未完了タスクはありません」への誤上書きを防ぐ
             const paneActive = document.getElementById('paneActive');
             if (paneActive && paneActive.textContent.includes('読み込み中')) {
               paneActive.innerHTML = '<p class="status-msg">データを読み込めませんでした。<br>通信状況を確認するか再ログインしてください。</p>';
@@ -4571,6 +4814,41 @@
       schedulePushSettingsToGoogleAccount();
     }
 
+    function changeAgendaCalColorSettings() {
+      const colorSel = document.getElementById('settingAgendaCalColor');
+      const opSel = document.getElementById('settingAgendaCalOpacity');
+      if (colorSel) {
+        showAgendaCalColor = (colorSel.value === 'on');
+        localStorage.setItem(STORAGE_KEY_AGENDA_COLOR, String(showAgendaCalColor));
+      }
+      if (opSel && OPACITY_LEVELS[opSel.value]) {
+        agendaCalOpacity = opSel.value;
+        localStorage.setItem(STORAGE_KEY_AGENDA_OPACITY, agendaCalOpacity);
+      }
+      if (opSel) {
+        opSel.disabled = !showAgendaCalColor;
+      }
+      renderFullAgendaPane();
+      schedulePushSettingsToGoogleAccount();
+    }
+
+    function getAgendaCalItemStyle(ev, calObj) {
+      if (!showAgendaCalColor) return '';
+      let rgb = '';
+      if (ev && ev.colorId) {
+        const found = GOOGLE_EVENT_COLORS.find(c => c.id === String(ev.colorId));
+        if (found && found.rgb) rgb = found.rgb;
+      }
+      if (!rgb && calObj && calObj.backgroundColor) {
+        rgb = hexToRgbString(calObj.backgroundColor);
+      }
+      if (!rgb) {
+        rgb = '138, 180, 248';
+      }
+      const levelObj = OPACITY_LEVELS[agendaCalOpacity] || OPACITY_LEVELS.normal;
+      return `background-color: rgba(${rgb}, ${levelObj.alpha}); border-color: rgb(${rgb});`;
+    }
+
     function setAppPaneIndex(idx, smooth = true) {
       const clamped = Math.max(0, Math.min(2, idx));
       currentAppPaneIndex = clamped;
@@ -4597,7 +4875,7 @@
     }
 
     // =========================================================================
-    // 2週間の全予定・タスク一覧（アカウント別表示設定対応）
+    // 2週間の全予定・タスク一覧（アカウント別表示・重複整理・予定色反映対応）
     // =========================================================================
     function changeAgendaSortMode() {
       const sel = document.getElementById('agendaSortSelect');
@@ -4663,6 +4941,7 @@
         const includeGrapeInPool = (agendaFilterMode === 'all');
         const calEntries = getDeduplicatedCalendarEntriesForDate(dateKey, 'agenda', { includeGrape: includeGrapeInPool });
         calEntries.forEach(({ ev, calObj, isDirect, isGrape }) => {
+          const calStyle = getAgendaCalItemStyle(ev, calObj);
           if (isGrape) {
             dayEntries.push({
               kind: 'app-task',
@@ -4676,6 +4955,7 @@
               sourceLabel: '＠ 予定（アプリ登録）',
               timeLabel: ev.time || '終日',
               description: ev.description || '',
+              calStyle: calStyle,
               editType: 'cal',
               editObj: ev
             });
@@ -4692,6 +4972,7 @@
               sourceLabel: '📅 マイカレンダー（直接記入）',
               timeLabel: ev.time || '終日',
               description: ev.description || '',
+              calStyle: calStyle,
               editType: 'cal',
               editObj: ev
             });
@@ -4710,6 +4991,7 @@
               sourceLabel: `📅 ${calName}`,
               timeLabel: ev.time || '終日',
               description: ev.description || '',
+              calStyle: calStyle,
               editType: 'cal',
               editObj: ev
             });
@@ -4726,7 +5008,6 @@
           const taskObj = currentTasksMap[ev.id];
           if (taskObj && (taskObj.isCompleted || taskObj.isDeleted)) return;
           if (!taskObj && isCompletedOrDeletedTaskEvent(ev)) return;
-          // 'all' モードの＠予定は上の重複整理プールで処理済み
           if (!taskObj && agendaFilterMode === 'all') return;
           if (!taskObj && !isAccountVisibleInView(ev.accountEmail, 'agenda')) return;
 
@@ -4743,6 +5024,7 @@
             sourceLabel: taskObj ? '✓ タスク' : '＠ 予定（アプリ登録）',
             timeLabel: timeDisp,
             description: ev.description || '',
+            calStyle: getAgendaCalItemStyle(ev, null),
             editType: taskObj ? 'task' : 'cal',
             editObj: taskObj || ev
           });
@@ -4751,7 +5033,7 @@
 
       return dayEntries;
     }
-    
+
     function renderFullAgendaPane() {
       const bodyEl = document.getElementById('fullAgendaBody');
       if (!bodyEl) return;
@@ -4813,9 +5095,10 @@
             const urlBadges = buildUrlBadgesHtml(entry.description);
             const rel = getRelativeDaysLabel(entry.dateKey);
             const dateSub = rel ? `${entry.dateLabel}（${rel}）` : entry.dateLabel;
+            const stAttr = entry.calStyle ? ` style="${entry.calStyle}"` : '';
 
             html += `
-              <div class="agenda-item ${entry.kind}" onclick="openAgendaItemEdit(${idx})">
+              <div class="agenda-item ${entry.kind}"${stAttr} onclick="openAgendaItemEdit(${idx})">
                 <div class="agenda-item-main">
                   <div class="agenda-item-title">${escapeHtml(entry.title)}</div>
                   <div class="agenda-item-source">${escapeHtml(dateSub)}</div>
@@ -4881,9 +5164,10 @@
               ? `<div class="task-desc-preview">${escapeHtml(entry.description)}</div>`
               : '';
             const urlBadges = buildUrlBadgesHtml(entry.description);
+            const stAttr = entry.calStyle ? ` style="${entry.calStyle}"` : '';
 
             html += `
-              <div class="agenda-item ${entry.kind}" onclick="openAgendaItemEdit(${idx})">
+              <div class="agenda-item ${entry.kind}"${stAttr} onclick="openAgendaItemEdit(${idx})">
                 <div class="agenda-item-main">
                   <div class="agenda-item-title">${escapeHtml(entry.title)}</div>
                   <div class="agenda-item-source">${escapeHtml(entry.sourceLabel)}</div>
@@ -4926,6 +5210,9 @@
       document.getElementById('editDate').value = ev.dateInput || '';
       document.getElementById('editDescription').value = ev.description || '';
 
+      selectedEditColorId = String(ev.colorId || '');
+      renderEditColorPicker();
+
       setEditModalTimes(ev.startTime || '', ev.endTime || '');
       updateModalDateNote();
       updateModalUrls();
@@ -4938,7 +5225,7 @@
     }
 
     // =========================================================================
-    // 月間カレンダー描画（アカウント別表示設定対応）
+    // 月間カレンダー描画（アカウント別表示設定＆重複整理対応）
     // =========================================================================
     function shiftMonthCalendar(delta) {
       monthCalMonth += delta;
@@ -5285,6 +5572,8 @@
       btn.textContent = '送信中...';
 
       try {
+        const notifyChk = document.getElementById('inputNotifyCheck');
+        const shouldNotify = Boolean(notifyChk && notifyChk.checked);
         const entries = val.split(/[、,]/).map(s => s.trim()).filter(s => s.length > 0);
         for (const entry of entries) {
           const parsed = parseInput(entry);
@@ -5300,7 +5589,10 @@
 
           const body = {
             summary: parsed.title,
-            colorId: parsed.isGrape ? COLOR_GRAPE : COLOR_PEACOCK
+            colorId: parsed.isGrape ? COLOR_GRAPE : COLOR_PEACOCK,
+            reminders: shouldNotify
+              ? { useDefault: false, overrides: [{ method: 'popup', minutes: 0 }] }
+              : { useDefault: false, overrides: [] }
           };
 
           if (parsed.hasTime) {
@@ -5317,6 +5609,7 @@
         }
 
         input.value = '';
+        if (notifyChk) notifyChk.checked = false;
         checkInputHolidayWarning();
         closeInputMiniCal();
 
@@ -5435,6 +5728,32 @@
       if (document.getElementById('createAddToChecklist').checked) return;
       selectedCreateColorId = colorId;
       renderCreateColorPicker();
+    }
+
+    function renderEditColorPicker() {
+      const container = document.getElementById('editColorPicker');
+      const nameLabel = document.getElementById('editColorSelectedName');
+      if (!container) return;
+
+      container.innerHTML = GOOGLE_EVENT_COLORS.map(c => {
+        const isSelected = (c.id === selectedEditColorId);
+        const cls = ['event-color-chip'];
+        if (!c.id) cls.push('default-chip');
+        if (isSelected) cls.push('selected');
+        const style = c.hex ? `background-color: ${c.hex};` : '';
+        const inner = !c.id ? '標準' : (isSelected ? '✓' : '');
+        return `<button type="button" class="${cls.join(' ')}" style="${style}" title="${escapeHtml(c.name)}" onclick="selectEditEventColor('${c.id}')">${inner}</button>`;
+      }).join('');
+
+      if (nameLabel) {
+        const found = GOOGLE_EVENT_COLORS.find(c => c.id === selectedEditColorId) || GOOGLE_EVENT_COLORS[0];
+        nameLabel.textContent = `選択中：${found.name}`;
+      }
+    }
+
+    function selectEditEventColor(colorId) {
+      selectedEditColorId = colorId;
+      renderEditColorPicker();
     }
 
     function handleCreateChecklistToggle() {
@@ -5950,6 +6269,49 @@
       }
     }
 
+    async function deleteFromEditModal() {
+      const id = document.getElementById('editTaskId').value;
+      const calendarId = document.getElementById('editCalendarId').value || 'primary';
+      const accountEmail = document.getElementById('editAccountEmail').value || '';
+      const title = document.getElementById('editTitle').value.trim() || '(無題)';
+      if (!id) return;
+
+      const isTask = Boolean(currentTasksMap[id]);
+      const msg = isTask
+        ? `「${title}」を削除済みタブへ移動しますか？`
+        : `「${title}」をGoogleカレンダーから削除しますか？（元に戻せません）`;
+      if (!confirm(msg)) return;
+
+      const saveBtn = document.getElementById('saveEditBtn');
+      if (saveBtn) saveBtn.disabled = true;
+
+      try {
+        if (isTask) {
+          const ev = rawPrimaryEventsMap[id] || await callGoogleCalendarApi(`/calendars/primary/events/${encodeURIComponent(id)}`);
+          const origTitle = ev.summary || title;
+          const newTitle = origTitle.startsWith(DELETED_PREFIX) ? origTitle : (DELETED_PREFIX + origTitle);
+          await callGoogleCalendarApi(`/calendars/primary/events/${encodeURIComponent(id)}`, 'PATCH', {
+            summary: newTitle,
+            colorId: COLOR_FLAMINGO
+          });
+        } else {
+          await callGoogleCalendarApiForAccount(
+            accountEmail,
+            `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(id)}`,
+            'DELETE'
+          );
+        }
+
+        closeEditModal();
+        const data = await fetchAllCalendarDataFromGoogle();
+        applyApiResponseData(data, true);
+      } catch (err) {
+        handleError(err);
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
+      }
+    }
+
     async function restoreTask(id, el) {
       const itemEl = el ? el.closest('.task-item') : null;
       if (itemEl) itemEl.style.opacity = '0.35';
@@ -6081,7 +6443,8 @@
 
         const patchBody = {
           summary: title,
-          description: finalDesc
+          description: finalDesc,
+          colorId: selectedEditColorId ? selectedEditColorId : null
         };
 
         if (timeStr) {
@@ -6158,7 +6521,6 @@
       alert('タスクの内容をクリップボードにコピーしました。開いたGeminiの入力欄に貼り付けて送信してください。');
       window.open('https://gemini.google.com/app', '_blank', 'noopener,noreferrer');
     }
-
     // =========================================================================
     // Android「戻る」操作の安全ガード＆ブラウザ履歴完全同期スタック
     // =========================================================================
@@ -6180,6 +6542,14 @@
       }
       if (layerName === 'settingsModal') {
         const el = document.getElementById('settingsModal');
+        return Boolean(el && el.classList.contains('open'));
+      }
+      if (layerName === 'searchModal') {
+        const el = document.getElementById('searchModal');
+        return Boolean(el && el.classList.contains('open'));
+      }
+      if (layerName === 'completedHistoryModal') {
+        const el = document.getElementById('completedHistoryModal');
         return Boolean(el && el.classList.contains('open'));
       }
       if (layerName === 'inputMiniCal') {
@@ -6224,6 +6594,12 @@
       } else if (layerName === 'settingsModal') {
         editingColorRuleIndex = -1;
         const el = document.getElementById('settingsModal');
+        if (el) el.classList.remove('open');
+      } else if (layerName === 'searchModal') {
+        const el = document.getElementById('searchModal');
+        if (el) el.classList.remove('open');
+      } else if (layerName === 'completedHistoryModal') {
+        const el = document.getElementById('completedHistoryModal');
         if (el) el.classList.remove('open');
       } else if (layerName === 'inputMiniCal') {
         const el = document.getElementById('inputMiniCal');
@@ -6310,16 +6686,10 @@
 
     // =========================================================================
     // 初期化・キャッシュ即時表示・オフライン/オンライン監視
-    // ※ポップアップブロック防止のため、起動時・復帰時の自動 requestAccessToken は行わない
     // =========================================================================
     function getEvEntryTitle(entry) {
       if (!entry) return '';
       return (typeof entry === 'string') ? entry : (entry.title || '');
-    }
-
-    function getEvEntryTime(entry) {
-      if (!entry || typeof entry === 'string') return '';
-      return entry.time || '';
     }
 
     function loadCalColorRules() {
@@ -6398,7 +6768,6 @@
           }, 250);
         }
 
-        // オフライン時はキャッシュ表示をそのまま維持して即終了
         if (typeof navigator !== 'undefined' && navigator.onLine === false) {
           if (hadCache) {
             showSyncStatusPill('offline', 'オフライン表示中（キャッシュ）', '再試行', 'retry', true);
@@ -6416,8 +6785,12 @@
 
         const mainAcct = getMainAccountObj();
         const exp = Number((mainAcct && mainAcct.expiresAt) || localStorage.getItem(STORAGE_KEY_TOKEN_EXP) || '0');
+        const savedEmail = (mainAcct && mainAcct.email) || localStorage.getItem(STORAGE_KEY_USER_EMAIL) || '';
 
         if (forceSelect || !googleAccessToken || Date.now() >= exp - 60000) {
+          if (!forceSelect && requestNativeTokenRefresh(savedEmail, googleAccessToken)) {
+            return;
+          }
           if (hadCache) {
             showSyncStatusPill('reauth', '再ログインが必要です', '再ログイン', 'login', true);
           } else {
@@ -6426,7 +6799,6 @@
           return;
         }
 
-        // キャッシュを即表示した状態で設定同期と最新データ取得を並列実行
         pullSettingsFromGoogleAccount();
         await reloadTasks(hadCache);
       } catch (err) {
@@ -6459,6 +6831,8 @@
         const exp = Number((mainAcct && mainAcct.expiresAt) || localStorage.getItem(STORAGE_KEY_TOKEN_EXP) || '0');
         const savedEmail = (mainAcct && mainAcct.email) || localStorage.getItem(STORAGE_KEY_USER_EMAIL) || '';
 
+        renderInputReauthBar();
+
         if (typeof navigator !== 'undefined' && navigator.onLine === false) {
           if (hasLoadedData) {
             showSyncStatusPill('offline', 'オフライン表示中（キャッシュ）', '再試行', 'retry', true);
@@ -6466,7 +6840,10 @@
           return;
         }
 
-       if (forceSelect || !googleAccessToken || Date.now() >= exp - 60000) {
+        if (forceSelect || !googleAccessToken || Date.now() >= exp - 60000) {
+          if (!forceSelect && requestNativeTokenRefresh(savedEmail, googleAccessToken)) {
+            return;
+          }
           if (hasLoadedData) {
             showSyncStatusPill('reauth', '再ログインが必要です', '再ログイン', 'login', true);
           } else {
@@ -6779,6 +7156,13 @@
         divOpSel.value = dividerCalOpacity;
         divOpSel.disabled = !showDividerCalColor;
       }
+      const agColorSel = document.getElementById('settingAgendaCalColor');
+      if (agColorSel) agColorSel.value = showAgendaCalColor ? 'on' : 'off';
+      const agOpSel = document.getElementById('settingAgendaCalOpacity');
+      if (agOpSel) {
+        agOpSel.value = agendaCalOpacity;
+        agOpSel.disabled = !showAgendaCalColor;
+      }
       const miniOpSel = document.getElementById('settingMiniCalOpacity');
       if (miniOpSel) miniOpSel.value = miniCalOpacity;
       const fullOpSel = document.getElementById('settingFullCalOpacity');
@@ -6802,6 +7186,9 @@
       }
     }
 
+    // =========================================================================
+    // 日付詳細モーダル（アカウント絞り込み＋重複整理＋編集時に色反映）
+    // =========================================================================
     function populateDayDetailAccountFilter() {
       const wrap = document.getElementById('dayDetailAccountFilterWrap');
       const sel = document.getElementById('dayDetailAccountFilter');
@@ -6898,7 +7285,6 @@
       dayDetailEditableItems = [];
 
       if (currentDayDetailAccountFilter === 'all') {
-        // 「すべて」選択時は共通の重複整理＆優先アカウント設定を反映
         const entries = getDeduplicatedCalendarEntriesForDate(dateKey, sourceView || 'divider', { includeGrape: false });
         entries.forEach(({ ev, calObj, isDirect, accountEmail }) => {
           const sourceLabel = isDirect
@@ -6908,6 +7294,7 @@
             id: ev.id || '',
             calendarId: ev.calendarId || (calObj && (calObj.rawCalId || calObj.id)) || 'primary',
             accountEmail: accountEmail || ev.accountEmail || (calObj && calObj.accountEmail) || '',
+            colorId: String(ev.colorId || ''),
             sourceLabel: sourceLabel,
             title: ev.title || '',
             time: ev.time || '終日',
@@ -6918,7 +7305,6 @@
           });
         });
       } else {
-        // 特定アカウント選択時はそのアカウントの予定だけを表示
         const targetEmail = currentDayDetailAccountFilter.toLowerCase();
         const directList = (currentDirectCalEventsMap && currentDirectCalEventsMap[dateKey]) || [];
         directList.forEach(ev => {
@@ -6929,6 +7315,7 @@
             id: ev.id || '',
             calendarId: ev.calendarId || 'primary',
             accountEmail: ev.accountEmail || '',
+            colorId: String(ev.colorId || ''),
             sourceLabel: '📅 マイカレンダー（直接記入）',
             title: ev.title || '',
             time: ev.time || '終日',
@@ -6950,6 +7337,7 @@
               id: ev.id || '',
               calendarId: ev.calendarId || cal.rawCalId || cal.id,
               accountEmail: ev.accountEmail || cal.accountEmail || '',
+              colorId: String(ev.colorId || ''),
               sourceLabel: `📅 ${cal.displayName || cal.name}`,
               title: ev.title || '',
               time: ev.time || '終日',
@@ -7032,6 +7420,9 @@
       document.getElementById('editTitle').value = evItem.title;
       document.getElementById('editDate').value = evItem.dateInput || '';
       document.getElementById('editDescription').value = evItem.description || '';
+
+      selectedEditColorId = String(evItem.colorId || '');
+      renderEditColorPicker();
 
       setEditModalTimes(evItem.startTime || '', evItem.endTime || '');
       updateModalDateNote();
@@ -7277,13 +7668,14 @@
       }
       return null;
     }
+
     function buildColoredNoteHtml(segments) {
       if (!segments || segments.length === 0) return '';
       return segments.map(seg =>
         `<span style="color: ${seg.color};">${escapeHtml(seg.text)}</span>`
       ).join('<span class="note-sep"> , </span>');
     }
-    
+
     function stripDeletedPrefix(title) {
       const str = String(title || '').trim();
       return str.startsWith(DELETED_PREFIX) ? str.slice(DELETED_PREFIX.length).trim() : str;
@@ -7320,7 +7712,6 @@
       if (!dateKey) return [];
       const includeGrape = Boolean(options && options.includeGrape);
 
-      // 未完了・完了済み・削除済みタスクをすべて除外対象として収集
       const allTaskIds = new Set();
       const allTaskKeys = new Set();
       (latestTasksList || []).forEach(t => {
@@ -7386,7 +7777,6 @@
         });
       }
 
-      // 優先アカウント → 直接記入 → 書き込み可の順で並べ替えて先に採用された1件を残す
       candidates.sort((a, b) => {
         const ra = getAccountDedupRank(a.accountEmail);
         const rb = getAccountDedupRank(b.accountEmail);
@@ -7404,10 +7794,8 @@
 
       candidates.forEach(item => {
         const ev = item.ev;
-        // 7日超過でlatestTasksListから外れた完了済み・削除済み予定も除外
         if (isCompletedOrDeletedTaskEvent(ev)) return;
 
-        // 未完了・完了済み・削除済みタスクと同一ID／同日・同タイトル・同時間の予定を除外
         if (ev.id && allTaskIds.has(ev.id)) return;
         const startT = ev.isAllDay ? '' : (ev.startTime || '');
         const endT = ev.isAllDay ? '' : (ev.endTime || '');
@@ -7415,7 +7803,6 @@
         const dupKey = buildEventDupKey(cleanTitle, startT, endT);
         if (dupKey && allTaskKeys.has(dupKey)) return;
 
-        // 通常予定同士の重複除外
         if (ev.id && seenIds.has(ev.id)) return;
         if (dupKey && seenKeys.has(dupKey)) return;
 
@@ -7424,7 +7811,6 @@
         kept.push(item);
       });
 
-      // 表示順は元の並び（直接 → 連携 → ＠予定）を維持
       kept.sort((a, b) => a.origIdx - b.origIdx);
       return kept;
     }
@@ -7506,6 +7892,7 @@
       if (chips.length === 0) return '';
       return `<div class="divider-cal-preview-row">${chips.join('')}</div>`;
     }
+
     function renderWeekCalendar() {
       const topScroll = document.getElementById('weekScroll');
       const inputScroll = document.getElementById('inputWeekScroll');
@@ -7825,6 +8212,9 @@
       document.getElementById('editDate').value = task.dateInput || '';
       document.getElementById('editDescription').value = task.description || '';
 
+      selectedEditColorId = String(task.colorId || '');
+      renderEditColorPicker();
+
       setEditModalTimes(task.time || '', task.endTime || '');
       updateModalDateNote();
       updateModalUrls();
@@ -7967,9 +8357,6 @@
       });
     }
 
-    // =========================================================================
-    // 未完了タスクの滑らかな長押しドラッグ＆ドロップ並び替え（コピーメニュー抑止付き）
-    // =========================================================================
     function initActiveTaskLongPressDrag() {
       const paneActive = document.getElementById('paneActive');
       const mainPane = document.getElementById('mainAppPane');
@@ -8188,11 +8575,8 @@
       const countCompletedEl = document.getElementById('countCompleted');
       const countDeletedEl = document.getElementById('countDeleted');
 
-      // 初回データ読込前は「未完了タスクはありません」へ上書きせず読み込み中を維持
       if (!hasLoadedData) {
-        if (paneActive) {
-          paneActive.innerHTML = '<p class="status-msg">読み込み中...</p>';
-        }
+        if (paneActive) paneActive.innerHTML = '<p class="status-msg">読み込み中...</p>';
         if (paneCompleted) paneCompleted.innerHTML = '';
         if (paneDeleted) paneDeleted.innerHTML = '';
         if (countActiveEl) countActiveEl.textContent = '0';
@@ -8311,17 +8695,29 @@
         initActiveTaskLongPressDrag();
       }
 
-      // 2. 「完了済み」ペイン描画
+      // 2. 「完了済み」ペイン描画（直近2週間・日付区切り線付き・過去1年履歴ボタン）
       if (paneCompleted) {
         let htmlCompleted = '';
         if (completedTasks.length === 0) {
           htmlCompleted += '<p class="status-msg">完了済みのタスクはありません</p>';
         } else {
-          htmlCompleted += '<div class="tab-hint">直近7日以内の完了済みタスクを表示しています</div>';
+          htmlCompleted += '<div class="tab-hint">直近2週間以内の完了済みタスクを表示しています</div>';
           const sortedCompleted = [...completedTasks].sort((a, b) => b.timestamp - a.timestamp);
+          let currentCompLabel = '';
           sortedCompleted.forEach(t => {
+            if (t.dateLabel !== currentCompLabel) {
+              currentCompLabel = t.dateLabel;
+              const styleInfo = getDividerStyleInfo(t.dateInput, false);
+              const relLabel = getRelativeDaysLabel(t.dateInput);
+              const subParts = [];
+              if (relLabel) subParts.push(relLabel);
+              if (styleInfo.holidayName) subParts.push(styleInfo.holidayName);
+              const relHtml = subParts.length > 0
+                ? `<span class="relative-days">・ ${escapeHtml(subParts.join(' / '))}</span>`
+                : '';
+              htmlCompleted += `<div class="date-divider${styleInfo.className}" style="cursor:default;">${escapeHtml(t.dateLabel)}${relHtml}</div>`;
+            }
             const timeDisplay = formatTaskTimeDisplay(t);
-            const metaText = timeDisplay ? `${t.dateLabel} ${timeDisplay}` : t.dateLabel;
             const descPreview = t.description
               ? `<div class="task-desc-preview">${escapeHtml(t.description)}</div>`
               : '';
@@ -8335,12 +8731,17 @@
                   ${descPreview}
                   ${urlBadges}
                 </div>
-                <span class="task-meta" onclick="openEditModal('${escapeJsString(t.id)}')">${escapeHtml(metaText)}</span>
+                ${timeDisplay ? `<span class="task-meta" onclick="openEditModal('${escapeJsString(t.id)}')">${escapeHtml(timeDisplay)}</span>` : ''}
                 <button class="delete-btn" title="削除済みへ移動" onclick="deleteTask('${escapeJsString(t.id)}', this)">${TRASH_ICON_SVG}</button>
               </div>
             `;
           });
         }
+        htmlCompleted += `
+          <div class="completed-history-btn-wrap">
+            <button type="button" class="btn-cancel" style="width:100%;" onclick="openCompletedHistoryModal()">過去1年履歴を表示</button>
+          </div>
+        `;
         paneCompleted.innerHTML = htmlCompleted;
       }
 
@@ -8359,7 +8760,7 @@
         if (deletedTasks.length === 0) {
           htmlDeleted += '<p class="status-msg">削除済みのタスクはありません</p>';
         } else {
-          htmlDeleted += '<div class="tab-hint">直近7日以内に削除した予定を表示しています（「復元」で未完了へ戻せます）</div>';
+          htmlDeleted += '<div class="tab-hint">直近2週間以内に削除した予定を表示しています（「復元」で未完了へ戻せます）</div>';
           const sortedDeleted = [...deletedTasks].sort((a, b) => b.timestamp - a.timestamp);
           sortedDeleted.forEach(t => {
             const timeDisplay = formatTaskTimeDisplay(t);
@@ -8384,6 +8785,265 @@
           });
         }
         paneDeleted.innerHTML = htmlDeleted;
+      }
+    }
+
+    // =========================================================================
+    // 過去1年分の完了済みタスク履歴モーダル
+    // =========================================================================
+    async function openCompletedHistoryModal() {
+      const modal = document.getElementById('completedHistoryModal');
+      const bodyEl = document.getElementById('completedHistoryBody');
+      const countEl = document.getElementById('completedHistoryCount');
+      if (!modal || !bodyEl) return;
+
+      if (!modal.classList.contains('open')) {
+        modal.classList.add('open');
+        pushOverlayLayer('completedHistoryModal');
+      }
+      bodyEl.innerHTML = '<p class="status-msg">過去1年分の履歴を読み込み中...</p>';
+
+      try {
+        const now = new Date();
+        const oneYearAgo = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate());
+        const mainAcct = getMainAccountObj();
+        const mainEmail = (mainAcct && mainAcct.email) || '';
+        const items = await fetchEventsPagedForAccount(
+          mainEmail,
+          'primary',
+          formatDateTimeISO(oneYearAgo),
+          formatDateTimeISO(now)
+        );
+        const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+        const completed = (items || [])
+          .filter(ev => ev.status !== 'cancelled' && String(ev.colorId || '') === COLOR_GRAPHITE)
+          .map(ev => {
+            const isAllDay = Boolean(ev.start && ev.start.date);
+            const startDate = isAllDay ? parseYMDToLocalDate(ev.start.date) : new Date(ev.start.dateTime);
+            const yyyy = startDate.getFullYear();
+            const mm = String(startDate.getMonth() + 1).padStart(2, '0');
+            const dd = String(startDate.getDate()).padStart(2, '0');
+            const dow = weekdays[startDate.getDay()];
+            return {
+              id: ev.id,
+              title: ev.summary || '(無題)',
+              dateInput: isAllDay ? ev.start.date : extractYMDFromISO(ev.start.dateTime),
+              dateLabel: `${yyyy}/${mm}/${dd} (${dow})`,
+              time: isAllDay ? '終日' : extractHHMMFromISO(ev.start.dateTime),
+              ts: startDate.getTime()
+            };
+          })
+          .sort((a, b) => b.ts - a.ts);
+
+        if (countEl) countEl.textContent = `${completed.length}件`;
+        if (completed.length === 0) {
+          bodyEl.innerHTML = '<p class="status-msg">過去1年分の完了済みタスクはありません</p>';
+          return;
+        }
+
+        let html = '';
+        let prevLabel = '';
+        completed.forEach(item => {
+          if (item.dateLabel !== prevLabel) {
+            prevLabel = item.dateLabel;
+            html += `<div class="date-divider" style="cursor:default;">${escapeHtml(item.dateLabel)}</div>`;
+          }
+          html += `
+            <div class="search-result-item is-completed">
+              <div class="agenda-item-main">
+                <div class="agenda-item-title">${escapeHtml(item.title)}</div>
+              </div>
+              <span class="agenda-item-time">${escapeHtml(item.time)}</span>
+            </div>
+          `;
+        });
+        bodyEl.innerHTML = html;
+      } catch (err) {
+        bodyEl.innerHTML = '<p class="status-msg">履歴を取得できませんでした（オフラインまたは要再認証）</p>';
+      }
+    }
+
+    function closeCompletedHistoryModal() {
+      requestCloseTopOverlay('completedHistoryModal');
+    }
+
+    // =========================================================================
+    // タスク・予定 全体検索モーダル（過去・現在・未来、メイン・サブ横断）
+    // =========================================================================
+    let globalSearchTimer = null;
+    let globalSearchResultsCache = [];
+
+    function openSearchModal() {
+      clearInputMiniCalSilently();
+      const modal = document.getElementById('searchModal');
+      if (!modal) return;
+      if (!modal.classList.contains('open')) {
+        modal.classList.add('open');
+        pushOverlayLayer('searchModal');
+      }
+      const input = document.getElementById('globalSearchInput');
+      if (input) {
+        setTimeout(() => input.focus(), 120);
+      }
+      runGlobalSearch();
+    }
+
+    function closeSearchModal() {
+      requestCloseTopOverlay('searchModal');
+    }
+
+    function scheduleGlobalSearch() {
+      if (globalSearchTimer) clearTimeout(globalSearchTimer);
+      globalSearchTimer = setTimeout(() => {
+        runGlobalSearch();
+      }, 320);
+    }
+
+    async function runGlobalSearch() {
+      const q = (document.getElementById('globalSearchInput').value || '').trim();
+      const acctFilter = document.getElementById('searchAccountFilter').value || 'all';
+      const showActive = document.getElementById('searchTypeActive').checked;
+      const showCompleted = document.getElementById('searchTypeCompleted').checked;
+      const showDeleted = document.getElementById('searchTypeDeleted').checked;
+      const showEvent = document.getElementById('searchTypeEvent').checked;
+      const statusEl = document.getElementById('searchStatusNote');
+      const listEl = document.getElementById('globalSearchResults');
+      if (!listEl || !statusEl) return;
+
+      if (!q) {
+        statusEl.textContent = '検索ワードを入力してください';
+        listEl.innerHTML = '';
+        return;
+      }
+
+      statusEl.textContent = '検索中...';
+      const results = [];
+      const seenKeys = new Set();
+
+      const mainAcct = getMainAccountObj();
+      const mainEmailLower = String((mainAcct && mainAcct.email) || '').toLowerCase();
+
+      const targetCals = (currentCalendarsList || []).filter(cal => {
+        const isMainCal = Boolean(cal.isMainPrimary || cal.key === 'primary' || String(cal.accountEmail || '').toLowerCase() === mainEmailLower);
+        if (acctFilter === 'primary' && !isMainCal) return false;
+        if (acctFilter === 'sub' && isMainCal) return false;
+        return true;
+      });
+
+      const isOnline = (typeof navigator === 'undefined' || navigator.onLine !== false);
+      if (isOnline && targetCals.length > 0) {
+        await Promise.all(targetCals.map(async (cal) => {
+          try {
+            const params = new URLSearchParams({
+              q: q,
+              singleEvents: 'true',
+              maxResults: '100'
+            });
+            const res = await callGoogleCalendarApiForAccount(
+              cal.accountEmail || '',
+              `/calendars/${encodeURIComponent(cal.rawCalId || 'primary')}/events?${params.toString()}`
+            );
+            const items = (res && res.items) || [];
+            items.forEach(ev => {
+              if (ev.status === 'cancelled' || ev.summary === SETTINGS_SYNC_SUMMARY) return;
+              const key = `${cal.key}:${ev.id}`;
+              if (seenKeys.has(key)) return;
+              seenKeys.add(key);
+
+              const color = String(ev.colorId || '');
+              const title = ev.summary || '(無題)';
+              const isDeleted = (color === COLOR_FLAMINGO && title.startsWith(DELETED_PREFIX));
+              const isCompleted = (color === COLOR_GRAPHITE);
+              const isActive = (color === COLOR_PEACOCK);
+              const kind = isDeleted ? 'deleted' : (isCompleted ? 'completed' : (isActive ? 'active' : 'event'));
+
+              if (kind === 'active' && !showActive) return;
+              if (kind === 'completed' && !showCompleted) return;
+              if (kind === 'deleted' && !showDeleted) return;
+              if (kind === 'event' && !showEvent) return;
+
+              const isAllDay = Boolean(ev.start && ev.start.date);
+              const startDate = isAllDay ? parseYMDToLocalDate(ev.start.date) : new Date(ev.start.dateTime);
+              const dateInput = isAllDay ? ev.start.date : extractYMDFromISO(ev.start.dateTime);
+              const sTime = isAllDay ? '' : extractHHMMFromISO(ev.start.dateTime);
+              const eTime = isAllDay ? '' : extractHHMMFromISO(ev.start.dateTime);
+
+              results.push({
+                id: ev.id,
+                calendarId: cal.rawCalId || 'primary',
+                accountEmail: cal.accountEmail || '',
+                colorId: color,
+                sourceName: cal.displayName || cal.name || 'カレンダー',
+                kind: kind,
+                title: isDeleted ? title.slice(DELETED_PREFIX.length) : title,
+                dateInput: dateInput,
+                startTime: sTime,
+                endTime: eTime,
+                timeLabel: isAllDay ? '終日' : (sTime === eTime ? sTime : `${sTime}〜${eTime}`),
+                description: ev.description || '',
+                ts: startDate.getTime()
+              });
+            });
+          } catch (e) {}
+        }));
+      }
+
+      results.sort((a, b) => b.ts - a.ts);
+      globalSearchResultsCache = results;
+      statusEl.textContent = `${results.length}件ヒット`;
+
+      if (results.length === 0) {
+        listEl.innerHTML = '<p class="status-msg">該当するタスク・予定は見つかりませんでした</p>';
+        return;
+      }
+
+      const kindLabelMap = {
+        active: '未完了タスク',
+        completed: '完了済みタスク',
+        deleted: '削除タスク',
+        event: '予定'
+      };
+
+      listEl.innerHTML = results.map((item, idx) => {
+        const cls = item.kind === 'completed' ? 'is-completed'
+          : (item.kind === 'deleted' ? 'is-deleted' : (item.kind === 'event' ? 'is-event' : ''));
+        return `
+          <div class="search-result-item ${cls}" onclick="openSearchResultEdit(${idx})">
+            <div class="agenda-item-main">
+              <div class="agenda-item-title">${escapeHtml(item.title)}</div>
+              <div class="agenda-item-source">${escapeHtml(item.dateInput)} ・ ${escapeHtml(kindLabelMap[item.kind] || '')} ・ ${escapeHtml(item.sourceName)}</div>
+            </div>
+            <span class="agenda-item-time">${escapeHtml(item.timeLabel)}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openSearchResultEdit(idx) {
+      const item = globalSearchResultsCache[idx];
+      if (!item) return;
+
+      const titleHeader = document.getElementById('editModalTitle');
+      if (titleHeader) titleHeader.textContent = item.kind === 'event' ? '予定の編集' : 'タスクの編集';
+
+      document.getElementById('editTaskId').value = item.id;
+      document.getElementById('editCalendarId').value = item.calendarId || 'primary';
+      document.getElementById('editAccountEmail').value = item.accountEmail || '';
+      document.getElementById('editTitle').value = item.title;
+      document.getElementById('editDate').value = item.dateInput || '';
+      document.getElementById('editDescription').value = stripOrigScheduleMarker(item.description || '');
+
+      selectedEditColorId = String(item.colorId || '');
+      renderEditColorPicker();
+
+      setEditModalTimes(item.startTime || '', item.endTime || '');
+      updateModalDateNote();
+      updateModalUrls();
+
+      const modal = document.getElementById('editModal');
+      if (!modal.classList.contains('open')) {
+        modal.classList.add('open');
+        pushOverlayLayer('editModal');
       }
     }
 
