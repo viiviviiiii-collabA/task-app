@@ -3474,17 +3474,20 @@
              localStorage.getItem(STORAGE_KEY_NATIVE_MODE) === 'true';
     }
 
-    function requestNativeTokenRefresh(targetEmail = '', oldToken = '') {
+   function requestNativeTokenRefresh(targetEmail = '', oldToken = '') {
       if (!isTwaEnvironment()) return false;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
       if (localStorage.getItem(STORAGE_KEY_FORCE_SELECT_ACCT) === 'true') return false;
-      if (sessionStorage.getItem('native_refresh_attempted') === '1') return false;
+
+      // 失敗直後の無限ループは防ぎつつ、3分以上経過していれば再試行する
+      const lastAttempt = Number(sessionStorage.getItem('native_refresh_attempt_ts') || '0');
+      if (Date.now() - lastAttempt < 3 * 60 * 1000) return false;
 
       const mainAcct = getMainAccountObj();
       const hint = targetEmail || (mainAcct && mainAcct.email) || localStorage.getItem(STORAGE_KEY_USER_EMAIL) || '';
       if (!hint) return false;
 
-      sessionStorage.setItem('native_refresh_attempted', '1');
+      sessionStorage.setItem('native_refresh_attempt_ts', String(Date.now()));
       const cleanCurrent = window.location.origin + window.location.pathname + window.location.search;
       let intentUrl = 'intent://token-refresh#Intent;scheme=mytask;package=io.github.viiviviiiii_collaba.twa;component=io.github.viiviviiiii_collaba.twa/.TokenBridgeActivity'
         + ';S.target_url=' + encodeURIComponent(cleanCurrent)
